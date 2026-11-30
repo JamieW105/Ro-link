@@ -5,8 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     return {
         rules: {
             userAgent: '*',
-            allow: '/',
-            disallow: ['/dashboard', '/management', '/custom-dashboard'],
+            allow: ['/', '/dashboard/marketplace/*'],
+            disallow: ['/dashboard/marketplace/create', '/dashboard', '/management', '/custom-dashboard'],
         },
         sitemap: new URL('/sitemap.xml', getSiteUrl()).href,
     };

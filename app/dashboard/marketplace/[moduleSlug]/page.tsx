@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 
+import { DEFAULT_MODULE_PREVIEW_IMAGE, getMainModuleCover, getPublishedModuleBySlug } from '@/lib/modulePreview';
 import { trimModuleString } from '@/lib/modules';
-import { supabase } from '@/lib/supabase';
+import { getSiteUrl } from '@/lib/seo';
+import { isSiteTestingAuthHost } from '@/lib/siteTestingDomain';
 
 import MarketplaceClient from '../MarketplaceClient';
 
@@ -11,53 +14,19 @@ type RouteContext = {
     }>;
 };
 
-type ModulePreviewRow = {
-    slug?: string | null;
-    name?: string | null;
-    description?: string | null;
-    category?: string | null;
-};
-
-function getBaseUrl() {
-    return (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '');
-}
-
-function buildModuleUrl(moduleSlug: string) {
-    return `${getBaseUrl()}/dashboard/marketplace/${encodeURIComponent(moduleSlug)}`;
-}
-
-async function getPublishedModuleBySlug(moduleSlug: string) {
-    const slug = trimModuleString(moduleSlug, 80);
-    if (!slug || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
-
-    const { data, error } = await supabase
-        .from('addon_modules')
-        .select('slug, name, description, category')
-        .eq('slug', slug)
-        .eq('status', 'PUBLISHED')
-        .abortSignal(AbortSignal.timeout(3000))
-        .maybeSingle<ModulePreviewRow>();
-
-    if (error) {
-        console.error('[Marketplace] Failed to load module metadata', {
-            moduleSlug: slug,
-            error: error.message,
-        });
-        return null;
-    }
-
-    return data;
-}
-
 export async function generateMetadata(context: RouteContext): Promise<Metadata> {
     const { moduleSlug } = await context.params;
-    const addonModule = await getPublishedModuleBySlug(moduleSlug);
+    const [addonModule, requestHeaders] = await Promise.all([getPublishedModuleBySlug(moduleSlug), headers()]);
     const moduleName = trimModuleString(addonModule?.name, 120) || 'Marketplace Module';
-    const moduleTag = trimModuleString(addonModule?.category, 120) || 'General';
-    const moduleDescription = trimModuleString(addonModule?.description, 300) || 'View this module on the Ro-Link marketplace.';
-    const title = `${moduleName} | Ro-Link Dashboard Modules`;
-    const description = `${moduleTag}\n${moduleDescription}`;
-    const url = buildModuleUrl(addonModule?.slug || moduleSlug);
+    const description = trimModuleString(addonModule?.description?.replace(/\s+/g, ' '), 160)
+        || 'View this module on the Ro-Link marketplace.';
+    const title = `${moduleName} | Ro-Link Public Modules`;
+    const modulePath = `/dashboard/marketplace/${encodeURIComponent(addonModule?.slug || moduleSlug)}`;
+    const host = requestHeaders.get('host')?.toLowerCase() || '';
+    const siteUrl = isSiteTestingAuthHost(host) ? new URL(`https://${host}`) : getSiteUrl();
+    const url = new URL(modulePath, siteUrl).href;
+    const hasCover = Boolean(getMainModuleCover(addonModule));
+    const image = new URL(hasCover ? `${modulePath}/preview-image` : DEFAULT_MODULE_PREVIEW_IMAGE, siteUrl).href;
 
     return {
         title,
@@ -71,20 +40,13 @@ export async function generateMetadata(context: RouteContext): Promise<Metadata>
             url,
             siteName: 'Ro-Link',
             type: 'website',
-            images: [
-                {
-                    url: `${getBaseUrl()}/Media/Ro-LinkIcon.png`,
-                    width: 512,
-                    height: 512,
-                    alt: 'Ro-Link',
-                },
-            ],
+            images: [{ url: image, alt: hasCover ? `${moduleName} cover` : 'Ro-Link' }],
         },
         twitter: {
-            card: 'summary',
+            card: hasCover ? 'summary_large_image' : 'summary',
             title,
             description,
-            images: [`${getBaseUrl()}/Media/Ro-LinkIcon.png`],
+            images: [image],
         },
     };
 }

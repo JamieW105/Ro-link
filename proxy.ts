@@ -158,6 +158,7 @@ function isSiteTestingPublicPath(pathname: string) {
         || pathname === '/api/plugin/session/authorize'
         || pathname.startsWith('/_next')
         || pathname.startsWith('/Media')
+        || pathname === '/robots.txt'
         || pathname === '/favicon.ico'
         || pathname === '/icon.png'
         || pathname === '/site-testing-access';
@@ -317,7 +318,9 @@ async function enforceSiteTestingAccess(req: NextRequest) {
     }
 
     const { pathname } = req.nextUrl;
-    if (isSiteTestingPublicPath(pathname)) {
+    const isPublicModulePreview = (req.method === 'GET' || req.method === 'HEAD')
+        && /^\/dashboard\/marketplace\/(?!create(?:\/|$))[a-z0-9-]{1,80}(?:\/preview-image)?\/?$/.test(pathname);
+    if (isPublicModulePreview || isSiteTestingPublicPath(pathname)) {
         return null;
     }
 
