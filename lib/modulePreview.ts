@@ -16,7 +16,7 @@ export function getMainModuleCover(module: ModulePreviewRow | null) {
     return isModuleCoverPath(cover) ? cover : null;
 }
 
-export async function getPublishedModuleBySlug(moduleSlug: string) {
+export async function getModulePreviewBySlug(moduleSlug: string) {
     const slug = trimModuleString(moduleSlug, 80);
     if (!slug || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
 
@@ -24,7 +24,7 @@ export async function getPublishedModuleBySlug(moduleSlug: string) {
         .from('addon_modules')
         .select('slug, name, description, cover_images')
         .eq('slug', slug)
-        .eq('status', 'PUBLISHED')
+        .in('status', ['PENDING_REVIEW', 'PUBLISHED'])
         .abortSignal(AbortSignal.timeout(3000))
         .maybeSingle<ModulePreviewRow>();
 

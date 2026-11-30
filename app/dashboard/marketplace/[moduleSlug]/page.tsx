@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
-import { DEFAULT_MODULE_PREVIEW_IMAGE, getMainModuleCover, getPublishedModuleBySlug } from '@/lib/modulePreview';
+import { DEFAULT_MODULE_PREVIEW_IMAGE, getMainModuleCover, getModulePreviewBySlug } from '@/lib/modulePreview';
 import { trimModuleString } from '@/lib/modules';
 import { getSiteUrl } from '@/lib/seo';
 import { isSiteTestingAuthHost } from '@/lib/siteTestingDomain';
@@ -16,7 +16,7 @@ type RouteContext = {
 
 export async function generateMetadata(context: RouteContext): Promise<Metadata> {
     const { moduleSlug } = await context.params;
-    const [addonModule, requestHeaders] = await Promise.all([getPublishedModuleBySlug(moduleSlug), headers()]);
+    const [addonModule, requestHeaders] = await Promise.all([getModulePreviewBySlug(moduleSlug), headers()]);
     const moduleName = trimModuleString(addonModule?.name, 120) || 'Marketplace Module';
     const description = trimModuleString(addonModule?.description?.replace(/\s+/g, ' '), 160)
         || 'View this module on the Ro-Link marketplace.';

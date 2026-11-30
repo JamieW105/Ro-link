@@ -1,10 +1,10 @@
 import { MODULE_COVER_BUCKET } from '@/lib/moduleCovers';
-import { DEFAULT_MODULE_PREVIEW_IMAGE, getMainModuleCover, getPublishedModuleBySlug } from '@/lib/modulePreview';
+import { DEFAULT_MODULE_PREVIEW_IMAGE, getMainModuleCover, getModulePreviewBySlug } from '@/lib/modulePreview';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ moduleSlug: string }> }) {
     const { moduleSlug } = await params;
-    const addonModule = await getPublishedModuleBySlug(moduleSlug);
+    const addonModule = await getModulePreviewBySlug(moduleSlug);
     if (!addonModule) return new Response(null, { status: 404 });
 
     const cover = getMainModuleCover(addonModule);
