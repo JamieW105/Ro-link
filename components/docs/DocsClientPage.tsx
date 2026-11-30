@@ -355,6 +355,8 @@ const commandGroups = [
         commands: [
             { name: 'FLY / NOCLIP / INVISIBLE', args: '{ username: string }', description: 'Core utility actions commonly used during moderation.' },
             { name: 'SET_CHAR', args: '{ username: string, char_user: string }', description: 'Swap a player into another character model.' },
+            { name: 'BRING', args: '{ username: string, moderator_roblox_username: string } or { usernames: string[], moderator_roblox_username: string }', description: 'Move one or more players to the moderator in their current live Roblox server. Pass usernames separated by commas or spaces, or use Global for everyone else in that server or Me to select the moderator. Every target must be in the same server.' },
+            { name: 'TO', args: '{ username: string, moderator_roblox_username: string }', description: 'Move the moderator to one other player in the same live Roblox server. Supply a single username.' },
             { name: 'Custom misc actions', args: '{ username: string, ... }', description: 'Your dashboard may expose additional game-specific actions if your integration supports them.' },
         ],
     },
@@ -506,6 +508,7 @@ const docsPages: DocPage[] = [
         ],
         toc: [
             { id: 'dashboard-sections', title: 'Core dashboard areas' },
+            { id: 'dashboard-teleport-commands', title: 'Bring and To commands' },
             { id: 'dashboard-permissions', title: 'Permissions and access' },
             { id: 'dashboard-release-flow', title: 'Publishing update posts' },
             { id: 'dashboard-playbook', title: 'Operational playbook' },
@@ -533,6 +536,26 @@ const docsPages: DocPage[] = [
                             </Card>
                         ))}
                     </div>
+                </SectionCard>
+
+                <SectionCard
+                    id="dashboard-teleport-commands"
+                    eyebrow="Live Panel"
+                    title="Bring and To commands"
+                    description="Use Bring and To while you and your targets are in the same live Roblox server. From the dashboard overview, open Live Panel and use the command bar."
+                >
+                    <DataTable
+                        headers={['Command', 'What it does']}
+                        rows={[
+                            ['Bring Alice, Bob', 'Moves Alice and Bob to you. Separate usernames with commas or spaces. If any target is outside your current server, the whole command is rejected.'],
+                            ['Bring Global', 'Moves everyone else in your current server to you.'],
+                            ['Bring Me', 'Selects your own Roblox character as the target.'],
+                            ['To Alice', 'Moves you to Alice. Enter exactly one other player’s Roblox username.'],
+                        ]}
+                    />
+                    <p className="text-sm leading-7 text-muted-foreground">
+                        In Discord, open <InlineCode>/misc</InlineCode> and choose <strong>Bring</strong> or <strong>To</strong>. To run either command from Live Panel or Discord, link your Roblox account to Discord and make sure you have permission to use the command.
+                    </p>
                 </SectionCard>
 
                 <SectionCard
