@@ -1,8 +1,6 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import {
-    ArrowLeftRight, Check, ClipboardList, Gamepad2, IdCard, KeyRound, ListChecks,
-    MessagesSquare, Plug, Server, ShieldCheck, type LucideIcon,
+    Check, ClipboardList, IdCard, KeyRound, ListChecks, Plug, Server, ShieldCheck, type LucideIcon,
 } from 'lucide-react';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { Button } from '@/components/ui/button';
@@ -30,53 +28,19 @@ export default async function FeaturesPage() {
         <>
             <main className="rl-public-page" id="top">
                 <section className="border-b border-border bg-background" aria-labelledby="features-title">
-                    <div className="rl-shell grid items-center gap-8 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:py-16">
-                        <div className="min-w-0">
-                            <p className="rl-eyebrow">{content.eyebrow}</p>
-                            <h1 className="wrap-anywhere text-[clamp(2.5rem,5vw,4.5rem)] leading-[1.02] font-semibold tracking-[-0.05em]" id="features-title">
-                                {content.title}{' '}
-                                <span className="block text-muted-foreground">{content.highlightedTitle}</span>
-                            </h1>
-                            <p className="mt-5 max-w-lg text-base leading-7 text-muted-foreground lg:text-lg">{content.intro}</p>
-                            <div className="mt-6 flex flex-wrap gap-3">
-                                {features.length > 0 && (
-                                    <Button asChild><a href="#feature-overview">Explore features</a></Button>
-                                )}
-                                <Button asChild variant="outline"><Link href="/docs">Read the docs</Link></Button>
-                            </div>
+                    <div className="rl-shell py-10 text-center lg:py-16">
+                        <p className="rl-eyebrow justify-center">{content.eyebrow}</p>
+                        <h1 className="mx-auto max-w-4xl wrap-anywhere text-[clamp(2.5rem,5vw,4.5rem)] leading-[1.02] font-semibold tracking-[-0.05em]" id="features-title">
+                            {content.title}{' '}
+                            <span className="block text-muted-foreground">{content.highlightedTitle}</span>
+                        </h1>
+                        <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-muted-foreground lg:text-lg">{content.intro}</p>
+                        <div className="mt-6 flex flex-wrap justify-center gap-3">
+                            {features.length > 0 && (
+                                <Button asChild><a href="#feature-overview">Explore features</a></Button>
+                            )}
+                            <Button asChild variant="outline"><Link href="/docs">Read the docs</Link></Button>
                         </div>
-
-                        <Card className="overflow-hidden">
-                            <figure>
-                                <div className="relative aspect-[2/1] bg-muted md:aspect-[16/9]">
-                                    <Image
-                                        src="/Media/hero-community.webp"
-                                        alt="Roblox players gathered in a community venue"
-                                        fill
-                                        sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1228px) 48vw, 580px"
-                                        className="object-cover"
-                                        preload
-                                    />
-                                </div>
-                                <figcaption className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1 border-t border-border px-3 py-4 text-center text-sm font-medium sm:gap-3 sm:px-5">
-                                    <span className="sr-only">Ro-Link connects Discord and Roblox.</span>
-                                    <span aria-hidden="true" className="grid justify-items-center gap-1.5">
-                                        <MessagesSquare className="size-5 text-muted-foreground" />
-                                        Discord
-                                    </span>
-                                    <ArrowLeftRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                                    <span aria-hidden="true" className="grid justify-items-center gap-1.5">
-                                        <Image src="/Media/Ro-LinkIcon.png" alt="" width={20} height={20} className="size-5 object-contain" />
-                                        Ro-Link
-                                    </span>
-                                    <ArrowLeftRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                                    <span aria-hidden="true" className="grid justify-items-center gap-1.5">
-                                        <Gamepad2 className="size-5 text-muted-foreground" />
-                                        Roblox
-                                    </span>
-                                </figcaption>
-                            </figure>
-                        </Card>
                     </div>
                 </section>
 
