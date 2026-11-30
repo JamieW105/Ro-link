@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Ro-Link | Connect Discord to Roblox",
     description: SITE_DESCRIPTION,
-    url: "https://rolink.cloud",
+    url: getSiteUrl(),
     siteName: "Ro-Link",
     images: [
       {
