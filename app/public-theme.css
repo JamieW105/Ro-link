@@ -320,17 +320,12 @@
   color: var(--rl-muted);
   font-size: 0.875rem;
 }
-.rl-features-hero,
 .rl-pricing-hero,
 .rl-utility-hero {
   position: relative;
   overflow: hidden;
   border-bottom: 1px solid var(--rl-line);
   background: var(--rl-soft);
-}
-
-.rl-features-hero {
-  padding: 108px 0 68px;
 }
 
 .rl-pricing-hero {
@@ -447,7 +442,6 @@
   pointer-events: none;
 }
 
-.rl-features-hero-inner,
 .rl-utility-hero-inner {
   position: relative;
   z-index: 1;
@@ -456,12 +450,6 @@
   justify-content: space-between;
 }
 
-.rl-features-hero-inner {
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 80px;
-}
-
-.rl-features-title,
 .rl-utility-title {
   margin: 0;
   font-weight: 690;
@@ -469,117 +457,9 @@
   line-height: 1;
 }
 
-.rl-features-title {
-  max-width: 650px;
-  font-size: clamp(2.55rem, 5vw, 4.2rem);
-}
-
-.rl-features-intro,
 .rl-utility-intro {
   margin: 0 0 4px;
   color: var(--rl-muted);
-}
-
-.rl-features-intro {
-  max-width: 540px;
-  font-size: 0.95rem;
-}
-
-.rl-features-layout {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 76px;
-  padding: 72px 0 112px;
-}
-
-.rl-feature-index {
-  position: sticky;
-  top: 100px;
-  align-self: start;
-}
-
-.rl-feature-index h2 {
-  margin: 0 0 14px;
-  color: var(--rl-faint);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.rl-feature-index nav {
-  display: grid;
-  border-left: 1px solid var(--rl-line);
-}
-
-.rl-feature-index a {
-  padding: 8px 0 8px 16px;
-  color: var(--rl-muted);
-  font-size: 0.875rem;
-  font-weight: 620;
-}
-
-.rl-feature-index a:hover {
-  color: var(--rl-text);
-}
-
-.rl-feature-list {
-  border-top: 1px solid var(--rl-line);
-}
-
-.rl-feature-detail {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 0.95fr) minmax(250px, 1.05fr);
-  gap: 30px;
-  padding: 40px 0;
-  scroll-margin-top: 100px;
-}
-
-.rl-feature-number {
-  color: var(--rl-blue);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.rl-feature-detail h2 {
-  margin: -7px 0 0;
-  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
-  letter-spacing: -0.035em;
-  line-height: 1.15;
-}
-
-.rl-feature-heading {
-  align-self: start;
-}
-
-.rl-feature-detail-copy p {
-  margin: 0;
-  color: var(--rl-muted);
-  font-size: 0.875rem;
-}
-
-.rl-feature-detail-copy ul {
-  display: grid;
-  gap: 7px;
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rl-feature-detail-copy li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--rl-text);
-  font-size: 0.875rem;
-}
-
-.rl-feature-detail-copy li::before {
-  width: 4px;
-  height: 4px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--rl-soft);
-  content: "";
 }
 
 .rl-utility-hero {
@@ -1558,31 +1438,18 @@ a.rl-data-row:hover .rl-data-row-action {
     grid-template-columns: 1fr auto;
   }
 
-  .rl-features-hero-inner,
-.rl-utility-hero-inner,
-.rl-section-head {
+  .rl-utility-hero-inner,
+  .rl-section-head {
     display: block;
   }
 
-  .rl-features-intro,
-.rl-utility-intro,
-.rl-section-copy {
+  .rl-utility-intro,
+  .rl-section-copy {
     margin-top: 18px;
   }
 
-  .rl-features-layout,
-.rl-utility-grid {
+  .rl-utility-grid {
     grid-template-columns: 1fr;
-  }
-
-  .rl-feature-index {
-    position: static;
-  }
-
-  .rl-feature-index nav {
-    grid-template-columns: repeat(3, 1fr);
-    border-top: 1px solid var(--rl-line);
-    border-left: 0;
   }
 
   .rl-aside-stack {
@@ -1654,10 +1521,6 @@ a.rl-data-row:hover .rl-data-row-action {
     padding: 24px;
   }
 
-  .rl-features-hero {
-    padding: 86px 0 54px;
-  }
-
   .rl-pricing-hero {
     padding: 86px 0 58px;
   }
@@ -1668,25 +1531,6 @@ a.rl-data-row:hover .rl-data-row-action {
 
   .rl-pricing-card {
     padding: 24px;
-  }
-
-  .rl-features-layout {
-    gap: 40px;
-    padding: 54px 0 84px;
-  }
-
-  .rl-feature-index nav {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .rl-feature-detail {
-    grid-template-columns: 40px 1fr;
-    gap: 16px;
-    padding: 32px 0;
-  }
-
-  .rl-feature-detail-copy {
-    grid-column: 2;
   }
 
   .rl-utility-hero {
@@ -1772,7 +1616,7 @@ a.rl-data-row:hover .rl-data-row-action {
 
 .rl-public-page { background: var(--background); }
 .rl-landing-hero { min-height: auto; padding: 80px 0; background: var(--background); }
-.rl-features-hero, .rl-pricing-hero, .rl-utility-hero { background: var(--background); padding-block: 64px 48px; }
+.rl-pricing-hero, .rl-utility-hero { background: var(--background); padding-block: 64px 48px; }
 .rl-feature-strip { margin-top: 24px; }
 .rl-feature-strip-inner { gap: 16px; border: 0; background: transparent; overflow: visible; }
 .rl-feature-summary + .rl-feature-summary, .rl-stat-item + .rl-stat-item, .rl-setup-step + .rl-setup-step { border-left: 0; }
@@ -1794,9 +1638,6 @@ a.rl-data-row:hover .rl-data-row-action {
 .rl-option:has([data-state="checked"]) { background: var(--dice-muted); }
 .rl-data-list { gap: 12px; }
 .rl-data-row { padding: 20px; border: 0; }
-.rl-feature-list { display: grid; gap: 16px; }
-.rl-feature-detail { padding: 24px; }
-.rl-feature-number { color: var(--dice-muted-foreground); }
 .rl-notice { padding: 16px; }
 .rl-post-feature { padding: 20px; }
 .rl-search-wrap [data-slot="input"] { padding-left: 36px; }
@@ -1805,9 +1646,7 @@ a.rl-data-row:hover .rl-data-row-action {
 .rl-public-footer { background: var(--background); border-top: 1px solid var(--dice-border); }
 @media(max-width: 700px) {
  .rl-landing-hero { padding-block: 56px; }
- .rl-utility-hero, .rl-pricing-hero, .rl-features-hero { padding-block: 40px; }
- .rl-feature-detail { display: block; padding: 20px; }
- .rl-feature-heading { margin-block: 8px 12px; }
+ .rl-utility-hero, .rl-pricing-hero { padding-block: 40px; }
  .rl-shell { width: min(calc(100% - 32px), var(--rl-container)); }
  .rl-compact-cta { gap: 20px; }
 }
@@ -1821,7 +1660,6 @@ a.rl-data-row:hover .rl-data-row-action {
 .rl-hero-content { max-width: 760px; }
 .rl-hero-title { font-size: clamp(2.5rem,5vw,4rem); font-weight: 650; line-height: 1.05; }
 .rl-utility-title, .rl-post-detail-title { font-size: clamp(2rem,4vw,3rem); font-weight: 600; line-height: 1.1; }
-.rl-pricing-title, .rl-features-title { font-size: clamp(2.25rem,4.5vw,3.75rem); font-weight: 600; line-height: 1.1; }
-.rl-feature-detail h2 { font-size: 1.25rem; }
+.rl-pricing-title { font-size: clamp(2.25rem,4.5vw,3.75rem); font-weight: 600; line-height: 1.1; }
 .rl-pricing-card > [data-slot="button"] { margin-top: auto; }
 .rl-pricing-card > [data-slot="status"] { margin-bottom: 16px; }
