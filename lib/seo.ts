@@ -2,13 +2,15 @@ import type { Metadata } from 'next';
 
 export const SITE_NAME = 'Ro-Link';
 export const SITE_DESCRIPTION = 'Connect Discord and Roblox with live server visibility, linked player identities, role-based access, reporting, and moderation tools.';
+const PUBLIC_SITE_URL = 'https://www.rolink.cloud';
 
 export function getSiteUrl() {
     const configuredUrl = process.env.NEXT_PUBLIC_BASE_URL?.trim();
     try {
-        return new URL(configuredUrl || 'https://rolink.cloud');
+        const url = new URL(configuredUrl || PUBLIC_SITE_URL);
+        return url.hostname === 'rolink.cloud' ? new URL(PUBLIC_SITE_URL) : url;
     } catch {
-        return new URL('https://rolink.cloud');
+        return new URL(PUBLIC_SITE_URL);
     }
 }
 
