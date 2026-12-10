@@ -243,7 +243,12 @@ test("management permissions and short mobile navigation remain usable", async (
   await expect(
     page.getByRole("heading", { name: "Management Overview" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  const tools = page.getByRole("region", { name: "Management tools" });
+  await expect(tools.getByRole("link", { name: /Job Apps/ })).toBeVisible();
+  await expect(tools.getByRole("link", { name: /People|Servers/ })).toHaveCount(0);
+  await expect(tools.getByRole("heading", { name: "Platform" })).toHaveCount(0);
+  const trigger = page.getByRole("button", { name: "Open navigation" });
+  await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByRole("link", { name: "Job Apps", exact: true }),
@@ -253,12 +258,40 @@ test("management permissions and short mobile navigation remain usable", async (
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await dialog.getByRole("link", { name: "Job Apps", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page).toHaveURL(/\/management\/jobs$/);
+  await page.getByRole("link", { name: /View Submissions/ }).click();
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.getByText("Submissions", { exact: true })).toHaveAttribute("aria-current", "page");
+  await trigger.click();
+  await expect(dialog.getByRole("link", { name: "Job Apps", exact: true })).toHaveAttribute("aria-current", "location");
+  await page.keyboard.press("Escape");
+  await breadcrumb.getByRole("link", { name: "Job Apps" }).click();
+  await expect(page).toHaveURL(/\/management\/jobs$/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollHeight <= innerHeight,
     ),
   ).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("overview tool links work even when activity is unavailable", async ({ page }) => {
+  await mockManagement(page);
+  await page.route("**/api/management/stats", (route) =>
+    route.fulfill({ status: 503, json: { error: "Unavailable" } }),
+  );
+  await page.goto("/management");
+  await expect(page.getByRole("status")).toHaveText("Ro-Link activity could not be loaded.");
+  await page.getByRole("region", { name: "Management tools" })
+    .getByRole("link", { name: /Updates/ }).click();
+  await expect(page).toHaveURL(/\/management\/posts$/);
+  await page.getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Management" }).click();
+  await expect(page).toHaveURL(/\/management$/);
 });
 
 test("role removal requires themed confirmation and supports keyboard cancellation", async ({
