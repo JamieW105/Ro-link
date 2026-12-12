@@ -150,6 +150,9 @@ test('IDE schema can be reapplied and enforces revision checks and service-only 
             CREATE ROLE anon;
             CREATE ROLE authenticated;
             CREATE ROLE service_role BYPASSRLS;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated;
             CREATE TABLE public.addon_modules (id uuid PRIMARY KEY, cover_images jsonb);
             CREATE TABLE public.studio_plugin_sessions (id uuid PRIMARY KEY);
         `);
@@ -163,9 +166,13 @@ test('IDE schema can be reapplied and enforces revision checks and service-only 
         const bump = () => db.query('SELECT bump_module_project_revision($1,1)::int AS revision', [id]);
         assert.deepEqual((await bump()).rows, [{revision:2}]);
         assert.deepEqual((await bump()).rows, [{revision:null}]);
-        await db.exec('RESET ROLE; SET ROLE authenticated');
-        await assert.rejects(db.query('SELECT * FROM addon_module_files'), /permission denied/);
-        await assert.rejects(bump(), /permission denied/);
+        for (const role of ['anon', 'authenticated']) {
+            await db.exec(`RESET ROLE; SET ROLE ${role}`);
+            await assert.rejects(db.query('SELECT * FROM addon_module_files'), /permission denied/);
+            await assert.rejects(bump(), /permission denied/);
+            await assert.rejects(db.query('SELECT cleanup_module_studio_bridge()'), /permission denied/);
+            await assert.rejects(db.query("SELECT nextval('module_studio_events_id_seq')"), /permission denied/);
+        }
     } finally {
         await db.close();
     }

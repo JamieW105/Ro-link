@@ -49,7 +49,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
-REVOKE ALL ON FUNCTION public.bump_module_project_revision(UUID, BIGINT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.bump_module_project_revision(UUID, BIGINT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bump_module_project_revision(UUID, BIGINT) TO service_role;
 
 CREATE INDEX IF NOT EXISTS idx_addon_module_files_module_path
@@ -160,7 +160,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
-REVOKE ALL ON FUNCTION public.cleanup_module_studio_bridge() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.cleanup_module_studio_bridge() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cleanup_module_studio_bridge() TO service_role;
 CREATE TABLE IF NOT EXISTS public.addon_module_disputes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -187,5 +187,6 @@ REVOKE ALL ON TABLE public.addon_module_projects, public.addon_module_files,
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.addon_module_projects,
     public.addon_module_files, public.addon_module_versions, public.module_studio_pairings,
     public.module_studio_sessions, public.module_studio_events TO service_role;
+REVOKE ALL ON SEQUENCE public.module_studio_events_id_seq FROM PUBLIC, anon, authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.module_studio_events_id_seq TO service_role;
 NOTIFY pgrst, 'reload schema';
