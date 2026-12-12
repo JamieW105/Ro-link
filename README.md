@@ -183,6 +183,6 @@ Apply [supabase_schema_module_ide.sql](supabase_schema_module_ide.sql) after the
 
 Open **New IDE project** or **Open in IDE** from the creator dashboard. The first open seeds the project from the saved server source. The IDE keeps its own file revisions after that. Use the IDE for subsequent project changes. The single-file editor does not update the IDE workspace. Cover changes are shared by both editors. Submitting a version sends the server entrypoint for marketplace review and saves a versioned project package.
 
-To pair Studio, run `scripts/build-rolink-module-ide-plugin.ps1` from the repository root on Windows, restart Roblox Studio, and choose the same site in the plugin as in your browser. Authorize the plugin, then use **Connect Studio** and enter the single-use code. The plugin can send selected UI to the project. Review the [Module API](MODULEAPI.md) for the scripting contract.
+The Roblox Studio plugin is maintained separately. The web editor provides **Connect Studio** for pairing. The integration endpoints are under `/api/plugin/modules/ide/`. See the [Module API](MODULEAPI.md) for the scripting contract.
 
 Run `npm run test:module-ide` for project, schema, protocol and completion checks.

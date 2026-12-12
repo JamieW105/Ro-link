@@ -132,16 +132,6 @@ test('module categories expose the creator choices and reject unknown values', (
     assert.equal(parseModuleCategory('Unknown'), null);
 });
 
-test('Studio runtime uses the shared Module API instead of project remotes', () => {
-    const source = readFileSync(new URL('../roblox/ModuleIDEPlugin/PluginMain.luau', import.meta.url), 'utf8');
-    assert.match(source, /CallClient = function\(targetModuleId: string, user: Player, \.\.\.: any\)/);
-    assert.match(source, /CallServer = function\(targetModuleId: string, \.\.\.: any\)/);
-    assert.match(source, /definition\.CallClient/);
-    assert.match(source, /definition\.CallServer/);
-    assert.doesNotMatch(source, /projectPackage\.remotes/);
-    assert.doesNotMatch(source, /FindFirstChild\("Remotes"\)/);
-});
-
 test('IDE schema can be reapplied and enforces revision checks and service-only access', async () => {
     const { PGlite } = await import('@electric-sql/pglite');
     const db = new PGlite();
