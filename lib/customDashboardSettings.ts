@@ -48,11 +48,11 @@ export const DEFAULT_CUSTOM_DASHBOARD_THEME: CustomDashboardTheme = 'sky';
 
 export const CUSTOM_DASHBOARD_LAYOUTS: Array<{ id: CustomDashboardLayout; name: string; description: string }> = [
     { id: 'standard', name: 'Classic Left Sidebar', description: 'Traditional persistent left sidebar layout.' },
-    { id: 'compact', name: 'Slim Left Dock', description: 'Floating vertical glassmorphic dock with expanding hover interactions.' },
+    { id: 'compact', name: 'Slim Left Dock', description: 'Show navigation icons in a narrow left sidebar.' },
     { id: 'spacious', name: 'Horizontal Top Navigation', description: 'Sticky top bar menu with zero sidebar, maximizing viewport width.' },
-    { id: 'floating_dock', name: 'Floating Bottom Dock', description: 'A gorgeous, macOS-style bottom-floating glassmorphic navigation deck.' },
+    { id: 'floating_dock', name: 'Floating Bottom Dock', description: 'Keep navigation in a compact row near the bottom.' },
     { id: 'split_sidebar', name: 'Split Double Sidebar', description: 'Split columns: category vertical icon column + nested items sidebar.' },
-    { id: 'minimalist_drawer', name: 'Minimalist Menu Overlay', description: 'Zero persistent navigation. Sleek floating hamburger reveals full-screen blur overlay.' },
+    { id: 'minimalist_drawer', name: 'Minimalist Menu Overlay', description: 'Open navigation on demand from the header.' },
 ];
 
 export const CUSTOM_DASHBOARD_THEMES: CustomDashboardThemeOption[] = [
@@ -224,13 +224,22 @@ export function getCustomDashboardTheme(value: unknown) {
     return CUSTOM_DASHBOARD_THEMES.find((option) => option.id === theme) || CUSTOM_DASHBOARD_THEMES[0];
 }
 
+export function dashboardUrl(value: unknown) {
+    const url = String(value || '').trim();
+    if (!url || url.length > 500) return '';
+    try {
+        const parsed = new URL(url);
+        return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : '';
+    } catch { return ''; }
+}
+
 export function normalizeCustomDashboardMetadata(value: unknown): CustomDashboardMetadata {
     const metadata = (value && typeof value === 'object') ? value as Record<string, unknown> : {};
 
     return {
         title: limitString(metadata.title, 80),
         description: limitString(metadata.description, 180),
-        logoUrl: limitString(metadata.logoUrl, 500),
-        supportUrl: limitString(metadata.supportUrl, 500),
+        logoUrl: dashboardUrl(metadata.logoUrl),
+        supportUrl: dashboardUrl(metadata.supportUrl),
     };
 }

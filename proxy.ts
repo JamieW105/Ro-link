@@ -155,7 +155,8 @@ function isSiteTestingPublicPath(pathname: string) {
         || pathname === '/api/roblox/poll'
         || pathname === '/api/roblox/message'
         || pathname === '/plugin/connect'
-        || pathname === '/api/plugin/session/authorize'
+        || pathname.startsWith('/api/plugin/session/')
+        || pathname.startsWith('/api/plugin/modules/ide/')
         || pathname.startsWith('/_next')
         || pathname.startsWith('/Media')
         || pathname === '/robots.txt'
@@ -235,6 +236,13 @@ function getApiRateLimitRule(pathname: string, method: string): { name: string; 
         return {
             name: 'interactive-auth',
             rule: { limit: 60, windowMs: 60_000, blockMs: 10 * 60_000 },
+        };
+    }
+
+    if (pathname.startsWith('/api/plugin/modules/ide/')) {
+        return {
+            name: 'plugin-module-ide',
+            rule: { limit: 180, windowMs: 60_000, blockMs: 2 * 60_000 },
         };
     }
 

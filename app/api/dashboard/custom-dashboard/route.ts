@@ -118,12 +118,17 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
+    const metadata = normalizeCustomDashboardMetadata(body?.metadata);
+    if ((body?.metadata?.logoUrl && !metadata.logoUrl) || (body?.metadata?.supportUrl && !metadata.supportUrl)) {
+        return NextResponse.json({ error: 'Use valid HTTPS links for your logo and support page.' }, { status: 400 });
+    }
+
     const row = {
         server_id: serverId,
         subdomain,
         layout: normalizeCustomDashboardLayout(body?.layout),
         theme: normalizeCustomDashboardTheme(body?.theme),
-        metadata: normalizeCustomDashboardMetadata(body?.metadata),
+        metadata,
         created_by: existingDashboard?.created_by || access.userId,
         updated_at: new Date().toISOString(),
     };

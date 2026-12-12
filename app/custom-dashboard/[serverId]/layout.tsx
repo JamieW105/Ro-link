@@ -7,7 +7,7 @@ import { normalizeCustomDashboardMetadata } from '@/lib/customDashboardSettings'
 export async function generateMetadata({ params }: { params: Promise<{ serverId: string }> }) {
     const { serverId } = await params;
     const [{ data }, serverName] = await Promise.all([
-        supabase.from('custom_dashboards').select('metadata').eq('server_id', serverId).maybeSingle<{ metadata?: unknown }>(),
+        supabase.from('custom_dashboard_domains').select('metadata').eq('server_id', serverId).maybeSingle<{ metadata?: unknown }>(),
         getDashboardServerName(serverId),
     ]);
     const customMetadata = normalizeCustomDashboardMetadata(data?.metadata);

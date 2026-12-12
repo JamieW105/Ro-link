@@ -1,4 +1,5 @@
 'use client';
+import { CustomSignIn } from '@/components/dashboard/CustomSignIn';
 import { useDashboardFeedback } from '@/components/dashboard/DashboardFeedback';
 import { useSuccessNotice } from '@/hooks/use-success-notice';
 import { PageIcon } from "@/components/dashboard/PageIcon";
@@ -32,7 +33,7 @@ import {
     normalizeAdminPanelCommandList,
 } from "@/lib/adminPanelCommands";
 import {
-    CUSTOM_DASHBOARD_LAYOUTS,
+    dashboardUrl, normalizeCustomDashboardMetadata, CUSTOM_DASHBOARD_LAYOUTS,
     CUSTOM_DASHBOARD_THEMES,
     DEFAULT_CUSTOM_DASHBOARD_LAYOUT,
     DEFAULT_CUSTOM_DASHBOARD_THEME,
@@ -1056,151 +1057,75 @@ export default function SettingsClient({ view = 'overview' }: SettingsClientProp
                     )}
 
 
-                    {/* Custom Dashboard Config Section */}
                     {view === 'dashboard' && (
-                    <div className="space-y-6">
-                        <Card>
-                            <CardHeader>
-                            <CardTitle>Custom Dashboard</CardTitle>
-                            <CardDescription>Set the custom dashboard address and control how the branded sign-in and dashboard shell appear.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-6">
-
-                            <div className="grid grid-cols-1 gap-6">
-                                <Card className="p-6">
-                                    <label className="text-xs font-medium text-muted-foreground block mb-2">Dashboard Subdomain</label>
-                                    <div className="flex rounded-xl border border-border bg-muted focus-within:border-amber-500">
-                                        <Input
-                                            value={customDashboardSubdomain}
-                                            onChange={(e) => setCustomDashboardSubdomain(e.target.value)}
-                                            placeholder="my-community"
-                                            className="min-w-0 flex-1"
-                                        />
-                                        <span className="hidden items-center border-l border-border px-4 font-mono text-xs text-muted-foreground sm:flex">subdomain</span>
-                                    </div>
-                                    {currentDashboardHostname && (
-                                        <div className="mt-4">
-                                            <a
-                                                href={`https://${currentDashboardHostname}`}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="inline-flex rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 font-mono text-xs text-amber-700 dark:text-amber-400 hover:border-amber-200"
-                                            >
-                                                {currentDashboardHostname}
-                                            </a>
-                                        </div>
-                                    )}
+                        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
+                            <div className="min-w-0 space-y-6">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Dashboard identity</CardTitle>
+                                        <CardDescription>Set the address and details staff see before signing in.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="grid gap-4">
+                                        <label className="grid gap-2">Dashboard subdomain
+                                            <Input value={customDashboardSubdomain} onChange={e => setCustomDashboardSubdomain(e.target.value)} placeholder="my-community" />
+                                        </label>
+                                        {currentDashboardHostname && <div className="flex flex-wrap items-center gap-2">
+                                            <span className="break-all text-sm text-muted-foreground">{currentDashboardHostname}</span>
+                                            {customDashboardHostnames.includes(currentDashboardHostname) && <>
+                                                <Button asChild variant="outline" size="sm"><a href={`https://${currentDashboardHostname}`} target="_blank" rel="noopener noreferrer">Open dashboard</a></Button>
+                                                <Button type="button" variant="outline" size="sm" onClick={async () => {
+                                                    try {
+                                                        await navigator.clipboard.writeText(`https://${currentDashboardHostname}`);
+                                                        notify('Dashboard link copied.');
+                                                    } catch { notify('Unable to copy the link. Select the address to copy it manually.'); }
+                                                }}>Copy link</Button>
+                                            </>}
+                                        </div>}
+                                        <label className="grid gap-2">Dashboard title
+                                            <Input value={customDashboardMetadata.title} onChange={e => updateCustomDashboardMetadata('title', e.target.value)} placeholder="Community Staff" maxLength={80}/>
+                                        </label>
+                                        <label className="grid gap-2">Description
+                                            <Textarea value={customDashboardMetadata.description} onChange={e => updateCustomDashboardMetadata('description', e.target.value)} maxLength={180}/>
+                                            <span className="text-xs text-muted-foreground">{customDashboardMetadata.description.length} / 180 characters</span>
+                                        </label>
+                                        {(['logoUrl', 'supportUrl'] as const).map(field => (
+                                            <label key={field} className="grid gap-2">{field === 'logoUrl' ? 'Logo URL' : 'Support URL'}
+                                                <Input type="url" placeholder="https://" maxLength={500} value={customDashboardMetadata[field]}
+                                                    aria-invalid={!!customDashboardMetadata[field] && !dashboardUrl(customDashboardMetadata[field])}
+                                                    onChange={e => updateCustomDashboardMetadata(field, e.target.value)} />
+                                                {customDashboardMetadata[field] && !dashboardUrl(customDashboardMetadata[field]) && <span className="text-sm text-destructive">Enter a valid HTTPS address.</span>}
+                                            </label>
+                                        ))}
+                                    </CardContent>
                                 </Card>
-
-                                <div className="space-y-6">
-                                    <div className="space-y-6">
-                                        <Card className="p-6">
-                                            <label className="text-xs font-medium text-muted-foreground block mb-2">Dashboard Title</label>
-                                            <Input
-                                                value={customDashboardMetadata.title}
-                                                onChange={(e) => updateCustomDashboardMetadata('title', e.target.value)}
-                                                placeholder="Community Staff Dashboard"
-                                                maxLength={80}
-                                                className="w-full transition-colors"
-                                            />
-                                        </Card>
-
-                                        <Card className="p-6">
-                                            <label className="text-xs font-medium text-muted-foreground block mb-2">Description</label>
-                                            <Textarea
-                                                value={customDashboardMetadata.description}
-                                                onChange={(e) => updateCustomDashboardMetadata('description', e.target.value)}
-                                                placeholder="Sign in with Discord to access this community dashboard."
-                                                maxLength={180}
-                                                className="w-full resize-none transition-colors"
-                                            />
-                                        </Card>
-
-                                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                            <Card className="p-6">
-                                                <label className="text-xs font-medium text-muted-foreground block mb-2">Logo URL</label>
-                                                <Input
-                                                    value={customDashboardMetadata.logoUrl}
-                                                    onChange={(e) => updateCustomDashboardMetadata('logoUrl', e.target.value)}
-                                                    placeholder="https://..."
-                                                    className="w-full transition-colors"
-                                                />
-                                            </Card>
-
-                                            <Card className="p-6">
-                                                <label className="text-xs font-medium text-muted-foreground block mb-2">Support URL</label>
-                                                <Input
-                                                    value={customDashboardMetadata.supportUrl}
-                                                    onChange={(e) => updateCustomDashboardMetadata('supportUrl', e.target.value)}
-                                                    placeholder="https://discord.gg/..."
-                                                    className="w-full transition-colors"
-                                                />
-                                            </Card>
-                                        </div>
-                                    </div>
+                                <Card>
+                                    <CardHeader><CardTitle>Navigation and accent</CardTitle><CardDescription>Try a layout here before saving it for your staff.</CardDescription></CardHeader>
+                                    <CardContent className="grid gap-3">
+                                        <span>Navigation layout</span>
+                                        <Select aria-label="Navigation layout" value={customDashboardLayout} options={CUSTOM_DASHBOARD_LAYOUTS.map(({ id, name }) => ({ value: id, label: name }))} onValueChange={value => setCustomDashboardLayout(value as CustomDashboardLayout)}/>
+                                        <p className="text-sm text-muted-foreground">{CUSTOM_DASHBOARD_LAYOUTS.find(item => item.id === customDashboardLayout)?.description}</p>
+                                        <span>Accent color</span>
+                                        <Select aria-label="Accent color" value={customDashboardTheme} options={CUSTOM_DASHBOARD_THEMES.map(({ id, name }) => ({ value: id, label: name }))} onValueChange={value => setCustomDashboardTheme(value as CustomDashboardTheme)}/>
+                                    </CardContent>
+                                </Card>
+                            </div>
+                            <section className="grid min-w-0 justify-items-center gap-4 rounded-xl bg-muted p-4 xl:sticky xl:top-0" aria-label="Sign-in preview">
+                                <div className="flex w-full max-w-md flex-wrap items-center justify-between gap-2">
+                                    <h2 className="font-semibold">Sign-in preview</h2>
+                                    <Status variant={hasUnsavedSettings ? 'warning' : 'success'}>{hasUnsavedSettings ? 'Unsaved changes' : 'Saved'}</Status>
                                 </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                        <Card>
-                            <CardHeader><CardTitle>Layout</CardTitle><CardDescription>Choose how dense the custom-host dashboard shell should feel.</CardDescription></CardHeader>
-                            <CardContent>
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                {CUSTOM_DASHBOARD_LAYOUTS.map((layout) => (
-                                    <Button variant="outline" size="default"
-                                        key={layout.id}
-                                        type="button"
-                                        onClick={() => setCustomDashboardLayout(layout.id)}
-                                        className={`h-auto min-h-9 justify-start whitespace-normal py-3    text-left transition-all ${customDashboardLayout === layout.id ? ' ' : '  '}`}
-                                    >
-                                        <div className="flex items-center justify-between gap-3">
-                                            <div className="text-sm font-semibold text-foreground">{layout.name}</div>
-                                            {customDashboardLayout === layout.id && (
-                                                <span className="rounded-md border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                                                    Selected
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{layout.description}</p>
-                                    </Button>
-                                ))}
-                            </div>
-                        </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader><CardTitle>Theme</CardTitle><CardDescription>Choose one of seven color schemes for custom dashboard branding.</CardDescription></CardHeader>
-                            <CardContent>
-                            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                                {CUSTOM_DASHBOARD_THEMES.map((theme) => (
-                                    <Button variant="outline" size="default"
-                                        key={theme.id}
-                                        type="button"
-                                        onClick={() => setCustomDashboardTheme(theme.id)}
-                                        className={`   text-left transition-all ${customDashboardTheme === theme.id ? ' ' : '  '}`}
-                                    >
-                                        <span
-                                            className="mb-4 block h-9 w-full rounded-lg border"
-                                            style={{
-                                                background: "var(--background)",
-                                                borderColor: theme.border,
-                                            }}
-                                        />
-                                        <span className="flex items-center justify-between gap-2">
-                                            <span className="text-xs font-semibold text-foreground">{theme.name}</span>
-                                            {customDashboardTheme === theme.id && (
-                                                <span className="h-2 w-2 rounded-full" style={{ background: theme.accent }} />
-                                            )}
-                                        </span>
-                                    </Button>
-                                ))}
-                            </div>
-                        </CardContent>
-                        </Card>
-                    </div>
+                                <CustomSignIn metadata={normalizeCustomDashboardMetadata(customDashboardMetadata)} hostname={currentDashboardHostname} theme={customDashboardTheme}/>
+                                <Button type="button" variant="outline" disabled={!hasUnsavedSettings || saving} onClick={() => {
+                                    if (!savedSettings) return;
+                                    setCustomDashboardSubdomain(savedSettings.customDashboardSubdomain);
+                                    setCustomDashboardTheme(savedSettings.customDashboardTheme);
+                                    setCustomDashboardLayout(savedSettings.customDashboardLayout);
+                                    setCustomDashboardMetadata(savedSettings.customDashboardMetadata);
+                                    setError(null);
+                                }}>Discard changes</Button>
+                            </section>
+                        </div>
                     )}
-
 
                     {/* Command Config Section */}
                     {view === 'commands' && (
@@ -1355,28 +1280,15 @@ export default function SettingsClient({ view = 'overview' }: SettingsClientProp
             {showsSaveButton && (hasUnsavedSettings || saving) && (
                 <div className="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4 pointer-events-none">
                     <Card className="pointer-events-auto flex w-full max-w-3xl flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-4">
-
-                            <div>
-                                <p className="text-sm font-medium text-foreground">Save your settings</p>
-                                <p className="mt-0.5 text-xs font-medium text-muted-foreground">You have unsaved changes on this page.</p>
-                            </div>
-                        </div>
-                        <Button variant="default" size="default"
-                            type="button"
-                            onClick={handleSave}
-                            disabled={saving}
-                            className="flex min-h-11 items-center justify-center transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                            {saving ? (
-                                <div className="h-4 w-4 rounded-full border-2 border-border border-t-transparent animate-spin"></div>
-                            ) : (
-                                <>
-                                    <SaveIcon />
-                                    Save Settings
-                                </>
-                            )}
+                        <CardHeader className="p-0">
+                            <CardTitle>Save your settings</CardTitle>
+                            <CardDescription>You have unsaved changes on this page.</CardDescription>
+                        </CardHeader>
+                        <CardFooter className="p-0">
+                        <Button type="button" onClick={handleSave} disabled={saving}>
+                            <SaveIcon />{saving ? 'Saving…' : 'Save Settings'}
                         </Button>
+                        </CardFooter>
                     </Card>
                 </div>
             )}

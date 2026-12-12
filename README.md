@@ -174,3 +174,15 @@ Creators can add up to four JPG/PNG/WebP covers from either creation page or the
 Uploaded covers are staged until the module is saved. Removing a cover from the form does not delete its stored file, so cancelling edits cannot break a saved module. Unreferenced uploads can be removed during storage maintenance after checking all `addon_modules.cover_images` references.
 
 Run `npm run test:module-covers` for image compression, limits, upload authorization, persistence failures, cover ownership, draft visibility, database constraints and Storage configuration. Browser checks are in `tests/dashboard-ui/module-covers.spec.ts`.
+
+### Creator projects and Studio
+
+Apply [supabase_schema_module_ide.sql](supabase_schema_module_ide.sql) after the module and Studio plugin schemas and the module cover migration above. It creates service-only project, version, pairing, event and dispute tables. Run it on the target Supabase database before enabling the IDE. Keep the service role key server-side. Configure a stable server-only `MODULE_STUDIO_BRIDGE_SECRET` or the existing `AUTH_SECRET` / `NEXTAUTH_SECRET` fallback.
+
+`npm ci` prepares the local Monaco editor and workers. If install scripts are disabled, run `npm run postinstall` before the build. Luau completions use the checked-in catalogs in `public/data`. Refresh them with `npm run sync:roblox-api` and `npm run sync:script-editor-api`.
+
+Open **New IDE project** or **Open in IDE** from the creator dashboard. The first open seeds the project from the saved server source. The IDE keeps its own file revisions after that. Use the IDE for subsequent project changes. The single-file editor does not update the IDE workspace. Cover changes are shared by both editors. Submitting a version sends the server entrypoint for marketplace review and saves a versioned project package.
+
+To pair Studio, run `scripts/build-rolink-module-ide-plugin.ps1` from the repository root on Windows, restart Roblox Studio, and choose the same site in the plugin as in your browser. Authorize the plugin, then use **Connect Studio** and enter the single-use code. The plugin can send selected UI to the project. Review the [Module API](MODULEAPI.md) for the scripting contract.
+
+Run `npm run test:module-ide` for project, schema, protocol and completion checks.

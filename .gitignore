@@ -44,3 +44,6 @@ next-env.d.ts
 # browser test artifacts
 /playwright-report/
 /test-results/
+
+# Locally served editor assets generated at install
+/public/monaco/

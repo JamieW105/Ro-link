@@ -3,6 +3,9 @@
 import { getDiscordGuildIconProxyUrl, getDiscordMediaProxyUrl } from '@/lib/discordMedia';
 import { DashboardChrome } from '@/components/dashboard/DashboardChrome';
 
+import { ThemeToggle } from './ThemeToggle';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
+import { PageIcon } from './PageIcon';
 import { Button } from '@/components/ui/button';
 
 
@@ -10,6 +13,7 @@ import { FileText as LucideFileText, Home as LucideHome, LayoutDashboard as Luci
 
 import { useParams, usePathname } from "next/navigation";
 import { useState, useEffect, type CSSProperties } from "react";
+import { dashboardAccent } from './CustomSignIn';
 import {
     DEFAULT_CUSTOM_DASHBOARD_LAYOUT,
     DEFAULT_CUSTOM_DASHBOARD_THEME,
@@ -344,61 +348,34 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
 
     if (status === 'loading') return null;
 
-    if (status === 'unauthenticated') {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
-                <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 text-center">
-                    <img src="/Media/Ro-LinkIcon.png" alt="" className="mx-auto mb-5 h-12 w-12 rounded-xl" />
-                    <h1 className="text-2xl font-medium tracking-tight">Sign in required</h1>
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                        Sign in with Discord before accessing this Ro-Link dashboard.
-                    </p>
-                    <Button variant="default" size="default"
-                        onClick={signInFromCustomDashboard}
-                        className="mt-6 w-full transition-all"
-                    >
-                        Sign in with Discord
-                    </Button>
-                </div>
-            </div>
-        );
-    }
-
-    if (accessError || (userPermissions && !canAccessDashboardRoute(userPermissions, pathname))) {
-        const requiresSignIn = accessError === 'reauthenticate';
-        const temporarilyUnavailable = accessError === 'unavailable';
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
-                <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 text-center">
-                    <img src="/Media/Ro-LinkIcon.png" alt="" className="mx-auto mb-5 h-12 w-12 rounded-xl" />
-                    <h1 className="text-2xl font-medium tracking-tight">
-                        {requiresSignIn
-                            ? 'Your Discord session has expired.'
-                            : temporarilyUnavailable
-                                ? 'Dashboard access could not be checked.'
-                                : 'Sorry, you do not have access to this dashboard.'}
+    const signedOut = status === 'unauthenticated';
+    if (signedOut || accessError || (userPermissions && !canAccessDashboardRoute(userPermissions, pathname))) {
+        const expired = accessError === 'reauthenticate';
+        const unavailable = accessError === 'unavailable';
+        return <main className="grid min-h-dvh place-items-center bg-background p-6 text-foreground">
+            <div className="absolute right-4 top-4"><ThemeToggle /></div>
+            <Card className="w-full max-w-md text-center">
+                <CardHeader>
+                    <h1 className="flex items-center justify-center gap-3 text-xl font-semibold">
+                        <PageIcon name="dashboard"/>
+                        {signedOut ? 'Sign in required' : expired ? 'Your Discord session has expired.'
+                            : unavailable ? 'Dashboard access could not be checked.' : 'Sorry, you do not have access to this dashboard.'}
                     </h1>
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                        {requiresSignIn
-                            ? 'Sign in again to continue.'
-                            : temporarilyUnavailable
+                    <CardDescription>
+                        {signedOut ? 'Sign in with Discord before accessing this Ro-Link dashboard.'
+                            : expired ? 'Sign in again to continue.' : unavailable
                                 ? 'Discord or Ro-Link may be temporarily unavailable. Please try again.'
                                 : 'If this is a mistake, please contact the server owner.'}
-                    </p>
-                    {(requiresSignIn || temporarilyUnavailable) && (
-                        <Button variant="default" size="default"
-                            type="button"
-                            onClick={() => requiresSignIn
-                                ? signIn('discord', { callbackUrl: window.location.href })
-                                : window.location.reload()}
-                            className="mt-6 w-full transition-all"
-                        >
-                            {requiresSignIn ? 'Sign in with Discord' : 'Try again'}
-                        </Button>
-                    )}
-                </div>
-            </div>
-        );
+                    </CardDescription>
+                </CardHeader>
+                {(signedOut || expired || unavailable) && <CardContent>
+                    <Button type="button" onClick={() => signedOut ? signInFromCustomDashboard() : expired
+                        ? signIn('discord', { callbackUrl: window.location.href }) : window.location.reload()}>
+                        {unavailable ? 'Try again' : 'Sign in with Discord'}
+                    </Button>
+                </CardContent>}
+            </Card>
+        </main>;
     }
 
     if (loading || !userPermissions) return null;
@@ -437,11 +414,7 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
         : customDashboardInfo?.name || 'Server';
     const customDashboardLogo = (isCustomDashboardStyled && customDashboardMetadata?.logoUrl)
         || (customDashboardInfo?.icon ? getDiscordGuildIconProxyUrl(String(id), customDashboardInfo.icon) : null);
-    const customDashboardStyle: CSSProperties | undefined = isCustomDashboardStyled ? {
-        '--dice-primary': customDashboardTheme.accent,
-        '--dice-primary-foreground': '#171717',
-        '--dice-ring': customDashboardTheme.accent,
-    } as CSSProperties : undefined;
+    const customDashboardStyle: CSSProperties | undefined = isCustomDashboardStyled ? dashboardAccent(customDashboardTheme.accent) : undefined;
 
     const utilityItems = [
         { label: "Home", icon: <HomeIcon />, href: `/dashboard/${id}`, hide: !canUseStandardDashboard },

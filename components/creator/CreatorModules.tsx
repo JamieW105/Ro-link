@@ -148,6 +148,9 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [coversUploading, setCoversUploading] = useState(false);
+    const [dispute, setDispute] = useState<CreatorModule | null>(null);
+    const [reason, setReason] = useState('');
+    const [disputeError, setDisputeError] = useState('');
     const [confirmation, setConfirmation] = useState<'archive' | 'delete' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useSuccessNotice<string | null>(null);
@@ -367,6 +370,7 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                 <Card className="w-full max-w-md">
                     <CardHeader>
                         <Image src="/Media/Ro-LinkIcon.png" alt="" width={48} height={48} className="mx-auto mb-3 h-12 w-12 object-contain" />
+                        <ThemeToggle />
                         <CardTitle>Sign in required</CardTitle>
                         <CardDescription>Authenticate with Discord before managing creator modules and marketplace submissions.</CardDescription>
                     </CardHeader>
@@ -403,12 +407,12 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                         </div>
                         {!isEditor && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:min-w-[520px]">
                             {[
-                                ['Total', stats.total, 'text-foreground'],
-                                ['Published', stats.published, 'text-emerald-700 dark:text-emerald-400'],
-                                ['In Review', stats.pending, 'text-amber-700 dark:text-amber-400'],
-                                ['Needs Work', stats.rejected, 'text-red-700 dark:text-red-400'],
-                            ].map(([label, value, color]) => (
-                                <Stat key={label}><StatLabel>{label}</StatLabel><StatValue className={String(color)}>{value}</StatValue></Stat>
+                                ['Total', stats.total],
+                                ['Published', stats.published],
+                                ['In Review', stats.pending],
+                                ['Needs Work', stats.rejected],
+                            ].map(([label, value]) => (
+                                <Stat key={label}><StatLabel>{label}</StatLabel><StatValue>{value}</StatValue></Stat>
                             ))}
                         </div>}
                     </div>
@@ -431,9 +435,9 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                             <CardHeader className="flex-row items-center justify-between">
                                 <div>
                                     <CardTitle>Module Library</CardTitle>
-                                    <CardDescription>{filteredModules.length} of {modules.length} shown</CardDescription>
+                                    <CardDescription>{filteredModules.length} of {modules.length} shown · {stats.drafts} drafts</CardDescription>
                                 </div>
-                                <Status>{stats.drafts} drafts</Status>
+                                <Button asChild variant="outline" size="sm"><Link href="/dashboard/modules/ide?new=1">New IDE project</Link></Button>
                             </CardHeader>
                             <CardContent>
                             <Input
@@ -461,7 +465,7 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                         <div className="space-y-4" aria-label="Your modules">
                             {filteredModules.map((addon) => (
                                 <Card key={addon.id} className="relative bg-muted/40 transition-colors hover:bg-accent/60 focus-within:ring-2 focus-within:ring-ring">
-                                    <CardHeader className="gap-6">
+                                    <CardHeader className="gap-3">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Status variant={statusVariant(addon.status)}>{statusLabel(addon.status)}</Status>
                                             {addon.isOfficial && <Status>Official</Status>}
@@ -474,14 +478,20 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                                     </CardHeader>
                                     <CardContent className="flex flex-wrap gap-2 font-mono text-xs text-muted-foreground">
                                         <span className="break-all">{addon.slug || 'auto-slug'}</span><span>v{addon.version}</span>
+                                        <span>{addon.category}</span><span>Updated {formatDate(addon.updatedAt)}</span>
+                                        {addon.status === 'REJECTED' && addon.moderationNote && <p className="w-full break-words font-sans">{addon.moderationNote}</p>}
+                                        <div className="relative flex w-full flex-wrap gap-2 font-sans">
+                                            {addon.status !== 'ARCHIVED' && <Button asChild variant="outline" size="sm"><Link href={`/dashboard/modules/ide?module=${encodeURIComponent(addon.id)}`} aria-label={`Open ${addon.name} in Module IDE`}>Open in IDE</Link></Button>}
+                                            {addon.status === 'REJECTED' && <Button type="button" variant="outline" size="sm" onClick={() => { setDispute(addon); setReason(''); setDisputeError(''); }}>Dispute decision</Button>}
+                                        </div>
                                     </CardContent>
                                 </Card>
                             ))}
 
                             {filteredModules.length === 0 && (
-                                <Card className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+                                <Card><CardHeader className="text-center"><CardTitle className="sr-only">Module library</CardTitle><CardDescription>
                                     {modules.length > 0 ? 'No modules match this view.' : 'No modules yet.'}
-                                </Card>
+                                </CardDescription></CardHeader></Card>
                             )}
                         </div>
                     </div>}
@@ -727,6 +737,36 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                     </form>}
                 </div>
             </main>
+            <Dialog open={!!dispute} onOpenChange={open => { if (!open && !saving) setDispute(null); }}>
+                <DialogContent>
+                    <form className="space-y-4" onSubmit={async event => {
+                        event.preventDefault();
+                        if (!dispute || saving) return;
+                        setSaving(true);
+                        try {
+                            const response = await fetch(`/api/dashboard/creator/modules/${encodeURIComponent(dispute.id)}/disputes`, {
+                                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason.trim() }),
+                            });
+                            if (!response.ok) throw new Error((await response.json()).error || 'Could not submit dispute.');
+                            setDispute(null);
+                            setSuccess('Dispute submitted for review.');
+                        } catch (failure) {
+                            setDisputeError(failure instanceof Error ? failure.message : 'Could not submit dispute.');
+                        } finally { setSaving(false); }
+                    }}>
+                        <DialogHeader>
+                            <DialogTitle>Dispute the decision for {dispute?.name}</DialogTitle>
+                            <DialogDescription>Explain what reviewers should reconsider in at least 20 characters.</DialogDescription>
+                        </DialogHeader>
+                        <label className="block">Reason<Textarea required minLength={20} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)}/></label>
+                        {disputeError && <p role="alert" className="text-destructive">{disputeError}</p>}
+                        <DialogFooter>
+                            <Button type="button" variant="outline" disabled={saving} onClick={() => setDispute(null)}>Cancel</Button>
+                            <Button type="submit" disabled={saving || reason.trim().length < 20}>Submit dispute</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
             <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open && !saving) setConfirmation(null); }}>
                 <DialogContent>
                     <DialogHeader>
