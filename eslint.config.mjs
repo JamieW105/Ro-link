@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "public/luau/**", // Generated Luau Web runtime copied by prepare-monaco.mjs.
     "public/monaco/**", // Generated third-party assets copied by prepare-monaco.mjs.
     "next-env.d.ts",
   ]),
