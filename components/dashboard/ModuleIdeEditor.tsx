@@ -398,7 +398,7 @@ export default function ModuleIdeEditor({ value, path, language = 'luau', projec
             automaticLayout: true,
             bracketPairColorization: { enabled: true },
             cursorSmoothCaretAnimation: 'on',
-            fontFamily: 'var(--font-geist-mono), Consolas, monospace',
+            fontFamily: 'Consolas, Menlo, monospace',
             fontLigatures: true,
             fontSize: 13,
             folding: true,
@@ -417,7 +417,9 @@ export default function ModuleIdeEditor({ value, path, language = 'luau', projec
             tabCompletion: 'on',
             tabSize: 4,
             insertSpaces: false,
-            wordWrap: 'off',
+            wordWrap: 'on',
+            wrappingIndent: 'same',
+            lineNumbersMinChars: 3,
         }}
     />;
 }

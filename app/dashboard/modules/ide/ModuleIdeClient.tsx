@@ -25,6 +25,13 @@ import {
 import { moduleCategoryOptions } from '@/lib/moduleCategories';
 import {
   ArrowLeft,
+  PanelLeft,
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Terminal,
+  CircleCheck,
+  CloudUpload,
   Ellipsis,
   Plus,
   Boxes,
@@ -277,9 +284,11 @@ export default function ModuleIdeClient() {
   const [serverProblems, setServerProblems] = useState<ProjectProblem[]>([]);
   const [logs, setLogs] = useState<SyncLog[]>([]);
   const [bottomTab, setBottomTab] = useState<'problems' | 'output' | 'studio'>('problems');
+  const [filesVisible, setFilesVisible] = useState(true);
+  const [diagnosticsVisible, setDiagnosticsVisible] = useState(true);
   const [compactLayout, setCompactLayout] = useState(false);
   const [leftWidth, setLeftWidth] = useState(286);
-  const [bottomHeight, setBottomHeight] = useState(190);
+  const [bottomHeight, setBottomHeight] = useState(150);
   const [error, setError] = useState('');
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string } | null>(null);
   const [connected, setConnected] = useState(false);
@@ -1385,23 +1394,23 @@ export default function ModuleIdeClient() {
       .catch((reason) => setError(reason.message));
   const mutable = (file: ProjectFile) => !['Server', 'Client', 'Shared', 'UI', 'module.json'].includes(file.path);
   return (
-    <div className="flex min-h-dvh flex-col gap-3 bg-background p-3 text-foreground min-[1024px]:h-dvh min-[1024px]:min-h-0">
-      <header className="flex flex-wrap items-center gap-2">
-        <Button type="button" asChild variant="outline">
+    <div className={`flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh lg:min-h-0 ${!filesVisible && !diagnosticsVisible ? 'h-dvh' : ''}`}>
+      <header className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 [&_button_svg]:size-4">
+        <Button type="button" asChild variant="ghost" size="icon" className="size-8" title="My modules">
           <Link href="/dashboard/creator/modules">
-            <ArrowLeft />
-            My modules
+            <ArrowLeft className="size-4" />
+            <span className="sr-only">My modules</span>
           </Link>
         </Button>
-        <h1 className="flex items-center gap-2 text-lg font-semibold">
-          <PageIcon name="modules" />
+        <h1 className="flex items-center gap-1 border-l border-border pl-2 text-sm font-semibold">
+          <PageIcon name="modules" compact />
           Module IDE
         </h1>
         {project && (
           <>
             <Input
               aria-label="Module name"
-              className="w-44"
+              className="h-8 w-36 border-transparent bg-muted font-medium shadow-none sm:w-44"
               value={moduleName}
               maxLength={120}
               onChange={(event) => {
@@ -1414,39 +1423,67 @@ export default function ModuleIdeClient() {
             {moduleNameStatus !== 'saved' && (
               <Status variant={moduleNameStatus === 'failed' ? 'error' : 'default'}>Title {moduleNameStatus}</Status>
             )}
-            <Button type="button" variant="outline" onClick={openModuleInfo}>
+            <Button
+              type="button"
+              size="icon"
+              className="size-8"
+              variant="ghost"
+              title="Module info"
+              aria-label="Module info"
+              onClick={openModuleInfo}
+            >
               <Settings2 />
-              Module info
             </Button>
-            {connected ? (
-              <Status variant="success">Studio connected</Status>
-            ) : (
-              <Button type="button" variant="outline" onClick={() => void pair()}>
-                Connect Studio
-              </Button>
-            )}
             <Button
               type="button"
               variant="outline"
-              disabled={!hasDirty}
+              size="sm"
+              aria-label="Commands"
+              className="ml-auto hidden w-52 justify-between xl:flex"
               onClick={() => {
-                void saveAll();
-                if (studioScript?.dirty) void saveStudioScript();
+                setQuickQuery('');
+                setQuickMode('commands');
               }}
             >
-              <Save />
-              {saveLabel}
+              <Terminal /> Commands <kbd className="text-muted-foreground">Ctrl/⌘ ⇧ P</kbd>
             </Button>
-            <Button
-              type="button"
-              disabled={publishing || project.module.status === 'PENDING_REVIEW'}
-              onClick={() => void preparePublish()}
-            >
-              {project.module.status === 'PENDING_REVIEW' ? 'Under review' : isModuleUpdate ? 'Update' : 'Publish'}
-            </Button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {connected ? (
+                <Status variant="success">
+                  <span className="size-1.5 rounded-full bg-current" />
+                  Studio connected
+                </Status>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={() => void pair()}>
+                  Connect Studio
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={!hasDirty}
+                onClick={() => {
+                  void saveAll();
+                  if (studioScript?.dirty) void saveStudioScript();
+                }}
+              >
+                {saveLabel === 'Saved' ? <CircleCheck /> : <Save />}
+                {saveLabel === 'Unsaved' ? 'Save all' : saveLabel}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={publishing || project.module.status === 'PENDING_REVIEW'}
+                onClick={() => void preparePublish()}
+              >
+                <CloudUpload />
+                {project.module.status === 'PENDING_REVIEW' ? 'Under review' : isModuleUpdate ? 'Update' : 'Publish'}
+              </Button>
+            </div>
           </>
         )}
-        <div className="ml-auto">
+        <div className={project ? '' : 'ml-auto'}>
           <ThemeToggle />
         </div>
       </header>
@@ -1468,7 +1505,7 @@ export default function ModuleIdeClient() {
         </Status>
       )}
       {!project ? (
-        <Card className="mx-auto w-full max-w-lg">
+        <Card className="mx-auto mt-6 w-full max-w-lg">
           <CardHeader>
             <CardTitle>{loading ? 'Loading project…' : newProject ? 'New project' : 'Open a module'}</CardTitle>
             <CardDescription>
@@ -1505,12 +1542,21 @@ export default function ModuleIdeClient() {
         </Card>
       ) : (
         <main
-          className="grid min-h-0 flex-1 gap-2"
-          style={{ gridTemplateColumns: compactLayout ? 'minmax(0,1fr)' : `${leftWidth}px 4px minmax(0,1fr)` }}
+          className="grid min-h-0 flex-1"
+          style={{
+            gridTemplateColumns: compactLayout || !filesVisible ? 'minmax(0,1fr)' : `${leftWidth}px 3px minmax(0,1fr)`,
+          }}
         >
-          <Card className="flex min-h-0 flex-col gap-3 overflow-hidden py-4">
-            <CardHeader className="px-4">
-              <CardTitle className="flex items-center justify-between">
+          <Card
+            id="project-files"
+            className={
+              filesVisible
+                ? 'flex min-h-0 flex-col overflow-hidden rounded-none border-0 border-b bg-muted/40 shadow-none lg:border-0'
+                : 'hidden'
+            }
+          >
+            <CardHeader className="gap-3 p-3">
+              <CardTitle className="flex items-center justify-between text-sm">
                 Project files
                 <Button
                   type="button"
@@ -1522,17 +1568,18 @@ export default function ModuleIdeClient() {
                   New
                 </Button>
               </CardTitle>
-              <CardDescription>
-                Revision {project.project.revision} · Runtime {project.project.requiredRuntimeVersion}
-              </CardDescription>
-              <Input
-                aria-label="Search files"
-                placeholder="Search files"
-                value={fileSearch}
-                onChange={(e) => setFileSearch(e.target.value)}
-              />
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
+                <Input
+                  className="h-8 bg-background pl-8 text-sm shadow-none"
+                  aria-label="Search files"
+                  placeholder="Search files"
+                  value={fileSearch}
+                  onChange={(e) => setFileSearch(e.target.value)}
+                />
+              </div>
             </CardHeader>
-            <CardContent className="max-h-60 min-h-0 overflow-auto px-3 lg:max-h-none">
+            <CardContent className="max-h-60 min-h-0 flex-1 overflow-auto px-3 max-lg:flex-none lg:max-h-none">
               {connected && (
                 <div className="mb-3">
                   <Select
@@ -1551,11 +1598,16 @@ export default function ModuleIdeClient() {
                 </div>
               )}
               {flatFiles.map(({ file, depth }) => (
-                <div key={file.id} className="flex items-center" style={{ paddingLeft: depth * 12 }}>
+                <div
+                  key={file.id}
+                  className={`group flex items-center rounded-md ${activeFile?.id === file.id ? 'bg-accent ring-1 ring-border' : ''}`}
+                  style={{ paddingLeft: depth * 16 }}
+                >
                   <Button
                     type="button"
-                    variant={selectedFileId === file.id ? 'secondary' : 'ghost'}
-                    className="min-w-0 flex-1 justify-start"
+                    variant="ghost"
+                    aria-current={activeFile?.id === file.id ? 'page' : undefined}
+                    className="h-9 min-w-0 flex-1 justify-start px-2 text-[13px]"
                     aria-expanded={file.kind === 'folder' ? expanded.has(file.path) : undefined}
                     onContextMenu={(e) => {
                       e.preventDefault();
@@ -1587,6 +1639,7 @@ export default function ModuleIdeClient() {
                     type="button"
                     variant="ghost"
                     size="icon"
+                    className="size-8 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [&_svg]:size-4"
                     aria-label={'Actions for ' + file.name}
                     onClick={() => setActions(file)}
                   >
@@ -1596,64 +1649,103 @@ export default function ModuleIdeClient() {
               ))}
               {!flatFiles.length && <p className="text-sm text-muted-foreground">No matching files.</p>}
             </CardContent>
+            <CardDescription className="border-t border-border px-4 py-3 text-xs">
+              Revision {project.project.revision}
+              {project.project.requiredRuntimeVersion && ` · Runtime ${project.project.requiredRuntimeVersion}`}
+            </CardDescription>
           </Card>
-          {!compactLayout && (
+          {!compactLayout && filesVisible && (
             <div
               onPointerDown={(e) => beginResize('left', e)}
-              className="cursor-col-resize touch-none rounded bg-border"
+              className="cursor-col-resize touch-none bg-border hover:bg-ring"
             />
           )}
           <section
-            className="grid min-h-0 min-w-0 gap-2"
-            style={{ gridTemplateRows: compactLayout ? '65dvh 15rem' : `minmax(0,1fr) 4px min(${bottomHeight}px,35%)` }}
+            className="grid min-h-0 min-w-0"
+            style={{
+              gridTemplateRows: compactLayout
+                ? `${filesVisible || diagnosticsVisible ? '65dvh' : 'minmax(0,1fr)'} ${diagnosticsVisible ? '15rem' : 'auto'}`
+                : diagnosticsVisible
+                  ? `minmax(0,1fr) 3px min(${bottomHeight}px,35%)`
+                  : 'minmax(0,1fr) auto',
+            }}
           >
-            <Card className="flex min-h-0 flex-col gap-2 overflow-hidden py-2">
-              <CardHeader className="px-3">
+            <Card className="flex min-h-0 flex-col overflow-hidden rounded-none border-0 shadow-none">
+              <CardHeader className="gap-0 p-0">
                 <CardTitle className="sr-only">Editor</CardTitle>
-                <div className="flex items-center gap-1 overflow-x-auto">
+                <div className="flex items-center border-b border-border bg-muted/60 [&_svg]:size-4">
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
+                    size="icon"
+                    variant="ghost"
+                    className="mx-1 size-8 shrink-0"
+                    aria-controls="project-files"
+                    aria-expanded={filesVisible}
+                    aria-label="Project files"
+                    title="Toggle project files"
+                    onClick={() => setFilesVisible(!filesVisible)}
+                  >
+                    <PanelLeft />
+                  </Button>
+                  <div className="flex min-w-0 flex-1 overflow-x-auto">
+                    {tabs.map((key) => {
+                      const file = project.files.find((item) => 'project:' + item.id === key);
+                      const name = file?.name || studioScript?.path || 'Studio';
+                      return (
+                        <div
+                          key={key}
+                          className={`flex shrink-0 items-center border-r border-border border-t-2 pr-1 ${activeTab === key ? 'border-t-primary bg-card' : 'border-t-transparent text-muted-foreground'}`}
+                        >
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-10 rounded-none pr-2"
+                            aria-pressed={activeTab === key}
+                            onClick={() => setActiveTab(key)}
+                          >
+                            {file && fileIcon(file, false)}
+                            {name}
+                            {file && drafts[file.id]?.dirty ? ' *' : ''}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 text-muted-foreground"
+                            aria-label={'Close ' + name}
+                            onClick={() => void closeTab(key)}
+                          >
+                            <X />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-9 shrink-0 xl:hidden"
+                    aria-label="Commands"
                     onClick={() => {
                       setQuickQuery('');
                       setQuickMode('commands');
                     }}
                   >
-                    Commands
+                    <Terminal />
                   </Button>
-                  {tabs.map((key) => {
-                    const file = project.files.find((item) => 'project:' + item.id === key);
-                    const name = file?.name || studioScript?.path || 'Studio';
-                    return (
-                      <div key={key} className="flex items-center">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={activeTab === key ? 'secondary' : 'ghost'}
-                          onClick={() => setActiveTab(key)}
-                        >
-                          {name}
-                          {file && drafts[file.id]?.dirty ? ' *' : ''}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label={'Close ' + name}
-                          onClick={() => void closeTab(key)}
-                        >
-                          <X />
-                        </Button>
-                      </div>
-                    );
-                  })}
                 </div>
-                <CardDescription className="truncate">
-                  {activeFile?.path || studioScript?.path || 'Open a file to start editing.'}
+                <CardDescription className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs">
+                  <span className="truncate">
+                    {activeFile?.path || studioScript?.path || 'Open a file to start editing.'}
+                  </span>
+                  {activeTab && (
+                    <span>{activeFile?.kind === 'manifest' ? 'JSON' : activeFile?.kind === 'ui' ? 'UI' : 'Luau'}</span>
+                  )}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="min-h-0 flex-1 overflow-auto px-2">
+              <CardContent className="min-h-0 flex-1 overflow-auto p-0">
                 {activeFile && activeDraft ? (
                   <ModuleIdeEditor
                     value={activeDraft.value}
@@ -1711,24 +1803,30 @@ export default function ModuleIdeClient() {
                 )}
               </CardContent>
             </Card>
-            {!compactLayout && (
+            {!compactLayout && diagnosticsVisible && (
               <div
                 onPointerDown={(e) => beginResize('bottom', e)}
-                className="cursor-row-resize touch-none rounded bg-border"
+                className="cursor-row-resize touch-none bg-border hover:bg-ring"
               />
             )}
-            <Card className="flex min-h-0 flex-col gap-2 overflow-auto py-2">
-              <CardHeader className="px-3">
+            <Card className="flex min-h-0 flex-col overflow-hidden rounded-none border-0 border-t shadow-none">
+              <CardHeader className="bg-muted/40 px-2 py-1">
                 <CardTitle className="sr-only">Diagnostics</CardTitle>
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {(['problems', 'output', 'studio'] as const).map((tab) => (
                     <Button
                       key={tab}
                       type="button"
                       size="sm"
-                      variant={tab === bottomTab ? 'secondary' : 'ghost'}
+                      variant="ghost"
+                      className={
+                        tab === bottomTab ? 'text-foreground underline underline-offset-8' : 'text-muted-foreground'
+                      }
                       aria-pressed={tab === bottomTab}
-                      onClick={() => setBottomTab(tab)}
+                      onClick={() => {
+                        setBottomTab(tab);
+                        setDiagnosticsVisible(true);
+                      }}
                     >
                       {tab === 'problems'
                         ? 'Problems (' + allProblems.length + ')'
@@ -1737,38 +1835,59 @@ export default function ModuleIdeClient() {
                           : 'Studio sync'}
                     </Button>
                   ))}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="ml-auto size-8"
+                    aria-expanded={diagnosticsVisible}
+                    aria-controls="diagnostic-content"
+                    aria-label="Diagnostics"
+                    onClick={() => setDiagnosticsVisible(!diagnosticsVisible)}
+                  >
+                    {diagnosticsVisible ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+                  </Button>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-1 px-3 text-sm text-muted-foreground">
-                {bottomTab === 'problems'
-                  ? allProblems.length
-                    ? allProblems.map((problem, index) => (
-                        <Button
-                          key={index}
-                          type="button"
-                          variant="ghost"
-                          className="h-auto w-full justify-start whitespace-normal break-all py-2 text-left"
-                          onClick={() => {
-                            const file = project.files.find((item) => item.path === problem.file);
-                            if (file) openProjectFile(file);
-                          }}
-                        >
-                          <Status variant={problem.severity === 'error' ? 'error' : 'warning'}>
-                            {problem.severity}
-                          </Status>
-                          {problem.file} {problem.line} {problem.message}
-                        </Button>
-                      ))
-                    : 'No problems detected in open files.'
-                  : logs.some((item) => item.channel === bottomTab)
-                    ? logs
-                        .filter((item) => item.channel === bottomTab)
-                        .map((item) => (
-                          <p key={item.id} className="break-all">
-                            {item.time} {item.message}
-                          </p>
-                        ))
-                    : 'No events yet.'}
+              <CardContent
+                id="diagnostic-content"
+                hidden={!diagnosticsVisible}
+                className="space-y-1 overflow-auto p-4 text-sm text-muted-foreground"
+              >
+                {bottomTab === 'problems' ? (
+                  allProblems.length ? (
+                    allProblems.map((problem, index) => (
+                      <Button
+                        key={index}
+                        type="button"
+                        variant="ghost"
+                        className="h-auto w-full justify-start whitespace-normal break-all py-2 text-left"
+                        onClick={() => {
+                          const file = project.files.find((item) => item.path === problem.file);
+                          if (file) openProjectFile(file);
+                        }}
+                      >
+                        <Status variant={problem.severity === 'error' ? 'error' : 'warning'}>{problem.severity}</Status>
+                        {problem.file} {problem.line} {problem.message}
+                      </Button>
+                    ))
+                  ) : (
+                    <p className="flex items-center gap-2">
+                      <CircleCheck className="size-4" />
+                      No problems detected in open files.
+                    </p>
+                  )
+                ) : logs.some((item) => item.channel === bottomTab) ? (
+                  logs
+                    .filter((item) => item.channel === bottomTab)
+                    .map((item) => (
+                      <p key={item.id} className="break-all">
+                        {item.time} {item.message}
+                      </p>
+                    ))
+                ) : (
+                  'No events yet.'
+                )}
               </CardContent>
             </Card>
           </section>
