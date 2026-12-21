@@ -1,3 +1,4 @@
+import { moduleWidgets } from './dashboardPages';
 import { parseModuleCoverPaths } from '@/lib/moduleCovers';
 import { createHash } from 'crypto';
 
@@ -410,6 +411,9 @@ export async function publishModuleProject(moduleId: string, discordUserId: stri
 
     const { packagePayload, packageHash, legacySource } = buildModuleProjectPackage(input);
     const now = new Date().toISOString();
+    try { moduleWidgets(legacySource); } catch (error) {
+        return { ok: false as const, problems: [...problems, { severity: 'error' as const, code: 'invalid_widget', message: (error as Error).message }] };
+    }
     const configSchema = parseModuleConfigSchema(legacySource);
     const version = input.project.manifest.version;
     if (!MODULE_VERSION_PATTERN.test(version)) {

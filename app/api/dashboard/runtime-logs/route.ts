@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     const level = trimString(req.nextUrl.searchParams.get('level')).toLowerCase();
     const source = trimString(req.nextUrl.searchParams.get('source')).toLowerCase();
 
-    if (!jobId) {
+    if (!jobId && req.nextUrl.searchParams.get('scope') !== 'all') {
         return NextResponse.json({ error: 'Live server job ID required' }, { status: 400 });
     }
 
@@ -29,10 +29,10 @@ export async function GET(req: NextRequest) {
         .from('runtime_logs')
         .select('id, job_id, source, level, event_type, roblox_user_id, roblox_username, display_name, message, metadata, created_at')
         .eq('server_id', serverId)
-        .eq('job_id', jobId)
         .order('created_at', { ascending: false })
         .limit(parseLimit(req.nextUrl.searchParams.get('limit')));
 
+    if (jobId) query = query.eq('job_id', jobId);
     if (robloxUserId) query = query.eq('roblox_user_id', robloxUserId);
     if (source === 'server' || source === 'client') query = query.eq('source', source);
     if (before && !Number.isNaN(Date.parse(before))) query = query.lt('created_at', before);

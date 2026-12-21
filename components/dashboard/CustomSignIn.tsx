@@ -13,9 +13,11 @@ import {
 } from '@/lib/customDashboardSettings';
 
 export function dashboardAccent(accent: string) {
+  const rgb = [1,3,5].map(i=>parseInt(accent.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+  const dark = .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2] < .179;
   return {
     '--dice-primary': accent,
-    '--dice-primary-foreground': 'oklch(0.205 0 0)',
+    '--dice-primary-foreground': dark ? 'white' : 'black',
     '--dice-ring': accent,
   } as CSSProperties;
 }
@@ -43,7 +45,7 @@ export function CustomSignIn({
   const messages = {
     ready: metadata?.description || 'Sign in with Discord to check your access to this dashboard.',
     checking: 'Checking dashboard access…',
-    denied: 'Your account does not have dashboard access. Contact the server owner for help.',
+    denied: metadata?.denied || 'Your account does not have dashboard access. Contact the server owner for help.',
     unavailable: 'Dashboard access could not be checked. Please try again.',
     reauthenticate: 'Your Discord session has expired. Sign in again to continue.',
   };
@@ -51,7 +53,7 @@ export function CustomSignIn({
   return (
     <Card
       className="w-full min-w-0 max-w-md text-center"
-      style={dashboardAccent(getCustomDashboardTheme(theme).accent)}
+      style={dashboardAccent(metadata?.accent || getCustomDashboardTheme(theme).accent)}
     >
       <CardHeader className="items-center gap-3">
         <Image

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import { resolveDashboardSubdomainFromHostnameCandidates } from '@/lib/customDashboardDomains';
+import { buildDashboardHostname, getRolinkRootDomains, resolveDashboardSubdomainFromHostnameCandidates } from '@/lib/customDashboardDomains';
 import { consumeRateLimit, rateLimitHeaders, type RateLimitRule, type RateLimitResult } from '@/lib/rateLimit';
 import { getRequestClientIp } from '@/lib/requestClientIp';
 import { SITE_TESTING_DOMAIN } from '@/lib/siteTestingDomain';
@@ -386,6 +386,20 @@ export async function proxy(req: NextRequest) {
         return applySecurityHeaders(NextResponse.next(), req);
     }
 
+    // Do not extend OAuth or the Ro-Link cookie domain to third-party hosts.
+    const alias = normalizeHostname(getRequestHost(req));
+    if (pathname === '/' && req.method === 'GET' && alias.includes('.') && !getRolinkRootDomains().some(root => alias === root || alias.endsWith('.' + root))
+        && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        const url = new URL('/rest/v1/dashboard_aliases', process.env.NEXT_PUBLIC_SUPABASE_URL);
+        url.searchParams.set('select','custom_dashboard_domains(subdomain)');
+        url.searchParams.set('hostname','eq.' + alias);
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const result = await fetch(url, { headers:{apikey:key,Authorization:`Bearer ${key}`}, redirect:'error', cache:'no-store'}).catch(()=>null);
+        if(result?.ok){
+            const sub = (await result.json())[0]?.custom_dashboard_domains?.subdomain;
+            if(typeof sub === 'string' && /^[a-z0-9-]+$/.test(sub)) return applySecurityHeaders(NextResponse.redirect('https://' + buildDashboardHostname(sub) + '/'), req);
+        }
+    }
     const dashboardHost = resolveDashboardSubdomainFromHostnameCandidates(
         req.headers.get('host'),
         req.headers.get('x-original-host'),

@@ -227,6 +227,11 @@ export async function PATCH(req: Request, context: RouteContext) {
     if (input.version !== undefined) updates.version = input.version;
     if (input.category !== undefined) updates.category = input.category;
     if (input.sourceCode !== undefined) {
+        if (!requestedStatus && existingModule.source_code !== input.sourceCode) {
+            updates.status = 'DRAFT';
+            updates.reviewed_at = null;
+            updates.published_at = null;
+        }
         updates.source_code = input.sourceCode;
         updates.source_checksum = checksumModuleSource(input.sourceCode);
         updates.config_schema = input.configSchema || {};

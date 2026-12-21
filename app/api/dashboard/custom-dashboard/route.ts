@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { buildDashboardHostname, getRolinkRootDomains, validateDashboardSubdomain } from '@/lib/customDashboardDomains';
 import {
-    DEFAULT_CUSTOM_DASHBOARD_LAYOUT,
+    dashboardUrl, DEFAULT_CUSTOM_DASHBOARD_LAYOUT,
     DEFAULT_CUSTOM_DASHBOARD_THEME,
     normalizeCustomDashboardLayout,
     normalizeCustomDashboardMetadata,
@@ -119,6 +119,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     const metadata = normalizeCustomDashboardMetadata(body?.metadata);
+    if ((body?.metadata?.accent && !metadata.accent) || (body?.metadata?.favicon && !metadata.favicon)) {
+        return NextResponse.json({ error: 'Use a six-digit hex color and an HTTPS favicon URL.' }, { status: 400 });
+    }
+    if (metadata.resources?.split('\n').some(line => line.trim() && (!line.split('|')[0]?.trim() || !dashboardUrl(line.split('|')[1])))) {
+        return NextResponse.json({ error: 'Enter each resource as Label | HTTPS address.' }, {status:400});
+    }
     if ((body?.metadata?.logoUrl && !metadata.logoUrl) || (body?.metadata?.supportUrl && !metadata.supportUrl)) {
         return NextResponse.json({ error: 'Use valid HTTPS links for your logo and support page.' }, { status: 400 });
     }

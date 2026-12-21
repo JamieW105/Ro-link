@@ -3,6 +3,9 @@
 import { getDiscordGuildIconProxyUrl, getDiscordMediaProxyUrl } from '@/lib/discordMedia';
 import { DashboardChrome } from '@/components/dashboard/DashboardChrome';
 
+import { Status } from '@/components/ui/status';
+import { BrandPreferences } from './BrandPreferences';
+import { Published, usePublished } from './pages/Published';
 import { ThemeToggle } from './ThemeToggle';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { PageIcon } from './PageIcon';
@@ -17,7 +20,7 @@ import { dashboardAccent } from './CustomSignIn';
 import {
     DEFAULT_CUSTOM_DASHBOARD_LAYOUT,
     DEFAULT_CUSTOM_DASHBOARD_THEME,
-    getCustomDashboardTheme,
+    getCustomDashboardTheme, dashboardUrl,
     type CustomDashboardLayout,
     type CustomDashboardMetadata,
     type CustomDashboardTheme,
@@ -56,9 +59,10 @@ function isDashboardPermissions(value: unknown): value is DashboardPermissions {
 }
 
 function canAccessDashboardRoute(perms: DashboardPermissions, pathname: string) {
+    if (pathname.includes('/pages/')) return perms.is_admin || perms.can_access_dashboard;
     if (pathname.includes('/staff-shifts/settings')) return perms.is_admin || perms.can_manage_staff_shifts;
     if (pathname.includes('/staff-shifts')) return perms.is_admin || perms.can_view_staff_shifts || perms.can_manage_staff_shifts;
-    const livePanelRoute = pathname.includes('/live-panel');
+    const livePanelRoute = pathname.endsWith('/live-panel') && !pathname.includes('/pages/');
     const profileRoute = pathname.includes('/players/');
 
     if (livePanelRoute) {
@@ -135,6 +139,7 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
     const [loading, setLoading] = useState(true);
     const [accessError, setAccessError] = useState<DashboardAccessError>(null);
     const [isCustomDashboardHost, setIsCustomDashboardHost] = useState(false);
+    const [loadedServer, setLoadedServer] = useState('');
     const [customDashboardInfo, setCustomDashboardInfo] = useState<CustomDashboardInfo | null>(null);
     const [customDashboardPreview, setCustomDashboardPreview] = useState<CustomDashboardPreview | null>(null);
     const [hasCustomDashboardSetup, setHasCustomDashboardSetup] = useState(false);
@@ -220,7 +225,8 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
                     cache: 'no-store',
                 });
 
-                if (!infoResponse.ok || cancelled) return;
+                if(cancelled)return;
+                if(!infoResponse.ok){setCustomDashboardInfo(null);return}
 
                 const info = await infoResponse.json() as CustomDashboardInfo;
                 setCustomDashboardInfo(info);
@@ -231,7 +237,7 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
                 if (!cancelled) {
                     setCustomDashboardInfo(null);
                 }
-            }
+            } finally { if(!cancelled)setLoadedServer(String(id)); }
         }
 
         loadCustomDashboardContext();
@@ -346,6 +352,14 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
         };
     }, []);
 
+    const root = '/dashboard/' + id;
+    const customPath = pathname.startsWith(root + '/pages/');
+    const hasPages = !!(userPermissions?.is_admin || userPermissions?.can_access_dashboard)
+        && !!(customPath || customDashboardInfo?.subdomain || customDashboardInfo?.hostname);
+    const published = usePublished(String(id), hasPages);
+    const book = published.payload?.book;
+    const current = book?.pages.find(page => customPath ? pathname === root + '/pages/' + page.slug : pathname === root && page.id === book.home);
+
     if (status === 'loading') return null;
 
     const signedOut = status === 'unauthenticated';
@@ -378,9 +392,12 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
         </main>;
     }
 
-    if (loading || !userPermissions) return null;
+    if (loading || !userPermissions || loadedServer !== String(id)) return null;
 
-    if (pathname.includes('/live-panel')) {
+    if (customDashboardInfo?.metadata?.maintenance && !userPermissions.is_admin && !userPermissions.can_manage_settings) {
+        return <main className="grid flex-1 place-items-center p-6"><Card className="max-w-md"><CardHeader><h1 className="text-xl font-semibold">Dashboard under maintenance</h1><CardDescription>{customDashboardInfo.metadata.maintenance}</CardDescription></CardHeader></Card></main>;
+    }
+    if (pathname.endsWith('/live-panel') && !pathname.includes('/pages/')) {
         return (
             <div className="h-screen min-h-screen overflow-hidden bg-background text-foreground font-sans">
                 <PermissionsProvider permissions={userPermissions}>
@@ -414,7 +431,7 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
         : customDashboardInfo?.name || 'Server';
     const customDashboardLogo = (isCustomDashboardStyled && customDashboardMetadata?.logoUrl)
         || (customDashboardInfo?.icon ? getDiscordGuildIconProxyUrl(String(id), customDashboardInfo.icon) : null);
-    const customDashboardStyle: CSSProperties | undefined = isCustomDashboardStyled ? dashboardAccent(customDashboardTheme.accent) : undefined;
+    const customDashboardStyle: CSSProperties | undefined = isCustomDashboardStyled ? dashboardAccent(/^#[0-9a-f]{6}$/i.test(customDashboardMetadata?.accent || "") ? customDashboardMetadata!.accent! : customDashboardTheme.accent) : undefined;
 
     const utilityItems = [
         { label: "Home", icon: <HomeIcon />, href: `/dashboard/${id}`, hide: !canUseStandardDashboard },
@@ -433,6 +450,17 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
         },
     ].filter(item => !item.hide);
 
+    const order = new Map((customDashboardMetadata?.navigation || '').split('\n').map((line,index)=>{
+        const [original,label] = line.split('|').map(part=>part.trim());
+        return [original,{label,index}] as const;
+    }));
+    const workspace = utilityItems.sort((a,b)=>(order.get(a.label)?.index??Infinity)-(order.get(b.label)?.index??Infinity))
+        .map(item=>({...item,label:order.get(item.label)?.label || item.label}));
+    const resources = (customDashboardMetadata?.resources || '').split('\n').flatMap(line=>{
+        const [label,address] = line.split('|').map(part=>part.trim());
+        const href=dashboardUrl(address);
+        return label && href ? [{label,href,icon:<LucideFileText/>}] : [];
+    });
     const settingItems = [
         {
             label: "Overview",
@@ -465,6 +493,12 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
             hide: !canManageDashboardSettings || !hasCustomDashboardSetup
         },
         {
+            label: "Page builder",
+            icon: <LucideFileText />,
+            href: root + '/settings/pages',
+            hide: !canManageDashboardSettings || !hasCustomDashboardSetup
+        },
+        {
             label: "/cmds Logs",
             icon: <ScrollIcon />,
             href: `/dashboard/${id}/settings/logs`,
@@ -476,10 +510,13 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
         <DashboardChrome
             key={pathname}
             groups={[
-                { label: 'Workspace', items: utilityItems },
+                { label: 'Workspace', items: workspace },
+                ...(resources.length ? [{label:'Resources',items:resources}]:[]),
+                ...published.groups,
                 { label: 'Settings', items: settingItems },
             ]}
             serverId={String(id)}
+            footerLabel={customDashboardMetadata?.footer}
             brand={customDashboardBrand}
             brandIconUrl={customDashboardLogo}
             userName={session?.user?.name || 'Discord user'}
@@ -491,7 +528,12 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
             layout={customDashboardLayout}
             style={customDashboardStyle}
         >
-            <PermissionsProvider permissions={userPermissions}>{children}</PermissionsProvider>
+            <BrandPreferences metadata={customDashboardInfo?.metadata}/>
+            <PermissionsProvider permissions={userPermissions}>
+                {(customPath || pathname === root) && published.loading ? <Status>Loading dashboard…</Status>
+                    : current && published.payload ? <Published key={current.id} id={String(id)} page={current} payload={published.payload} edit={canManageDashboardSettings}/>
+                    : children}
+            </PermissionsProvider>
         </DashboardChrome>
     );
 }

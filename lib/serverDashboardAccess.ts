@@ -16,7 +16,7 @@ export function trimString(value: unknown) {
     return String(value ?? '').trim();
 }
 
-export async function requireDashboardAccess(serverId: string, predicate?: (permissions: DashboardPermissions) => boolean) {
+export async function requireDashboardAccess(serverId: string, predicate?: (permissions: DashboardPermissions) => boolean, onRoles?: (roles: string[]) => void) {
     const session = await getServerSession(authOptions);
     if (!session) {
         return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
@@ -44,7 +44,7 @@ export async function requireDashboardAccess(serverId: string, predicate?: (perm
             return { error: NextResponse.json({ error: getBlockedServerMessage(blocked) }, { status: 403 }) };
         }
 
-        const permissions = await resolveDashboardUserPermissions(serverId, userId);
+        const permissions = await resolveDashboardUserPermissions(serverId, userId, onRoles);
         const hasAccess = predicate
             ? predicate(permissions)
             : permissions.is_admin || permissions.can_access_dashboard;

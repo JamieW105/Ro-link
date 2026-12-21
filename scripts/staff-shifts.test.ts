@@ -69,6 +69,7 @@ before(async () => {
     await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
         CREATE TABLE public.servers(id text PRIMARY KEY);
         CREATE TABLE public.dashboard_roles(id text);
+        CREATE TABLE public.custom_dashboard_domains(id uuid primary key);
         CREATE TABLE public.verified_users(discord_id text PRIMARY KEY, roblox_id text, roblox_username text);
         CREATE TABLE public.live_servers(id text PRIMARY KEY, server_id text REFERENCES public.servers(id) ON DELETE CASCADE, players jsonb, updated_at timestamptz);`);
     await db.exec(
@@ -90,6 +91,7 @@ before(async () => {
         ),
     );
     await db.exec(await readFile(new URL('../supabase/migrations/20261023073855_staff_shift_previous_wave.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile('supabase/migrations/20261221224437_dashboard_pages.sql','utf8'));
 });
 beforeEach(async () => {
     await db.exec(
@@ -664,4 +666,19 @@ test('previous wave reports remain restricted to the service role', async () => 
     }
     const { rows } = await db.query<{allowed:boolean}>("SELECT has_function_privilege('service_role', 'public.staff_shift_previous_wave_report(text,text,integer)', 'execute') allowed");
     assert.equal(rows[0].allowed,true);
+});
+
+test('dashboard pause honors manual shift policy and resumes the same group', async () => {
+    const actor = ['server-1','job-1','discord-1','roblox-1','StaffOne'];
+    const pause = () => db.query('select staff_shift_pause($1,$2,$3,$4,$5)',actor);
+    const start = () => db.query('select staff_shift_manual($1,$2,$3,$4,$5,true)',actor);
+    await configure(true,true);
+    await assert.rejects(pause());
+    await configure(true,false);
+    await start();
+    await pause();
+    assert.equal((await report('server-1','discord-1')).control?.state,'break');
+    await start();
+    assert.equal((await report('server-1','discord-1')).staff[0].active,true);
+    assert.equal((await db.query('select distinct shift_group_id from staff_shifts')).rows.length,1);
 });

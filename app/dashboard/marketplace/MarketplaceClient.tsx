@@ -194,6 +194,16 @@ export default function MarketplaceClient({ moduleSlug }: { moduleSlug?: string 
         () => modules.find((addon) => addon.id === selectedModuleId) || null,
         [modules, selectedModuleId],
     );
+    const [widgetInfo, setWidgetInfo] = useState<{id:string; widgets:{title:string; description:string}[]}>();
+    useEffect(() => {
+        if (!selectedModuleId) return;
+        const controller = new AbortController();
+        fetch('/api/dashboard/marketplace/' + encodeURIComponent(selectedModuleId) + '/widgets', {signal:controller.signal})
+            .then(response => response.json())
+            .then(data => { if (Array.isArray(data.widgets)) setWidgetInfo({id:selectedModuleId, widgets:data.widgets}); })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [selectedModuleId]);
     const installPickerModule = useMemo(
         () => modules.find((addon) => addon.id === installPickerModuleId) || null,
         [modules, installPickerModuleId],
@@ -497,6 +507,10 @@ export default function MarketplaceClient({ moduleSlug }: { moduleSlug?: string 
                                 <CardHeader className="p-4"><CardTitle>About this module</CardTitle></CardHeader>
                                 <CardContent className="px-4 pb-4"><p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">{selectedModule.description || 'No description provided.'}</p></CardContent>
                             </Card>
+                        {widgetInfo?.id === selectedModule.id && widgetInfo.widgets.length > 0 && <Card>
+                            <CardHeader><CardTitle>Dashboard widgets</CardTitle><CardDescription>Enable this module to add its widgets in the custom page builder.</CardDescription></CardHeader>
+                            <CardContent className="space-y-3">{widgetInfo.widgets.map((w,i)=><div key={i}><p className="font-medium">{w.title}</p><p className="text-sm text-muted-foreground">{w.description}</p></div>)}</CardContent>
+                        </Card>}
                         <Card className="min-w-0">
                             <CardHeader className="p-4"><CardTitle>Configuration fields</CardTitle><CardDescription>Settings available after installing this module.</CardDescription></CardHeader>
                             {Object.values(selectedModule.configSchema || {}).length === 0 ? (

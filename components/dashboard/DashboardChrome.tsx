@@ -22,6 +22,7 @@ type DashboardChromeProps = {
   groups: NavigationGroup[];
   serverId: string;
   brand: string;
+  footerLabel?: string;
   brandIconUrl?: string | null;
   userName: string;
   userAvatarUrl?: string | null;
@@ -33,12 +34,22 @@ type DashboardChromeProps = {
   style?: CSSProperties;
 };
 
-export function DashboardChrome({ children, groups, serverId, brand, brandIconUrl, userName, userAvatarUrl, latency, online, homeHref, customHost, layout, style }: DashboardChromeProps) {
+export function DashboardChrome({ children, groups: sections, serverId, footerLabel, brand, brandIconUrl, userName, userAvatarUrl, latency, online, homeHref, customHost, layout, style }: DashboardChromeProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [failedBrandIcon, setFailedBrandIcon] = useState<string | null>(null);
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
-  const [category, setCategory] = useState(groups.find(group => group.items.some(item => item.href === pathname))?.label || groups[0]?.label);
+  const byLabel = new Map<string, NavigationGroup>();
+  for (const section of sections) {
+    const existing = byLabel.get(section.label);
+    if (existing) existing.items.push(...section.items);
+    else byLabel.set(section.label, { ...section, items: [...section.items] });
+  }
+  const groups = [...byLabel.values()];
+  const [selection, setCategory] = useState<string>();
+  const category = (selection && byLabel.get(selection)?.items.length ? selection : undefined)
+    ?? groups.find(group => group.items.some(item => item.href === pathname))?.label
+    ?? groups.find(group => group.items.length)?.label;
   const active = groups.flatMap(group => group.items).find(item => item.href === pathname);
   const horizontal = layout === "spacious" || layout === "floating_dock";
   const drawer = layout === "minimalist_drawer";
@@ -49,7 +60,7 @@ export function DashboardChrome({ children, groups, serverId, brand, brandIconUr
     return <nav aria-label={mobile ? "Mobile dashboard" : "Dashboard"} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-3 py-5">
       {(mobile ? groups : visibleGroups).filter(group => group.items.length).map(group => <div key={group.label}>
         {(!compact || mobile) && <p className="mb-2 px-3 text-xs font-medium text-muted-foreground">{group.label}</p>}
-        <div className="space-y-1">{group.items.map(item => <Button key={item.href} asChild variant="ghost" size="sm" className={cn("h-9 w-full justify-start gap-3 px-3 font-normal", pathname === item.href && "bg-accent font-medium text-accent-foreground", compact && !mobile && "justify-center px-0")}>
+        <div className="space-y-1">{group.items.map(item => <Button key={item.href + item.label} asChild variant="ghost" size="sm" className={cn("h-9 w-full justify-start gap-3 px-3 font-normal", pathname === item.href && "bg-accent font-medium text-accent-foreground", compact && !mobile && "justify-center px-0")}>
           <Link href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href ? "page" : undefined} onClick={() => { if (pathname === item.href) setOpen(false); }}>
             <span className="shrink-0 [&_svg]:size-4">{item.icon}</span>{(!compact || mobile) && <span className="truncate">{item.label}</span>}
           </Link>
@@ -105,11 +116,11 @@ export function DashboardChrome({ children, groups, serverId, brand, brandIconUr
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3"><ThemeToggle /><Status variant={online ? "success" : "warning"} className="hidden border-0 bg-transparent px-0 text-xs sm:inline-flex"><StatusIndicator />{online ? "Connected" : "Checking connection"}</Status><Separator orientation="vertical" className="hidden h-4 sm:block" /><span className="hidden text-xs tabular-nums text-muted-foreground lg:block">{latency}</span></div>
       </DashboardHeader>
-      {horizontal && <nav aria-label="Dashboard" className={cn("hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-background px-6 py-2 md:flex", layout === "floating_dock" && "fixed bottom-4 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 rounded-xl border p-2 shadow-md")}>{groups.flatMap(group => group.items).map(item => <Button key={item.href} asChild variant={pathname === item.href ? "secondary" : "ghost"} size="sm"><Link href={item.href}>{item.icon}{item.label}</Link></Button>)}</nav>}
+      {horizontal && <nav aria-label="Dashboard" className={cn("hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-background px-6 py-2 md:flex", layout === "floating_dock" && "fixed bottom-4 left-1/2 z-40 max-w-[90vw] -translate-x-1/2 rounded-xl border p-2 shadow-md")}>{groups.flatMap(group => group.items).map(item => <Button key={item.href + item.label} asChild variant={pathname === item.href ? "secondary" : "ghost"} size="sm"><Link href={item.href}>{item.icon}{item.label}</Link></Button>)}</nav>}
       <main className={cn("dashboard-content-frame min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-background p-5 md:p-8", layout === "floating_dock" && "pb-24")}>
         <div className="mx-auto w-full max-w-[1440px]">{children}</div>
       </main>
-      <footer className="flex h-9 shrink-0 items-center justify-between border-t border-border px-5 text-[11px] text-muted-foreground md:px-8"><span>Ro-Link workspace</span><span className="truncate">Server {serverId}</span></footer>
+      <footer className="flex h-9 shrink-0 items-center justify-between border-t border-border px-5 text-[11px] text-muted-foreground md:px-8"><span className="truncate">{footerLabel || 'Ro-Link workspace'}</span><span className="truncate">Server {serverId}</span></footer>
     </div>
   </div>;
 }

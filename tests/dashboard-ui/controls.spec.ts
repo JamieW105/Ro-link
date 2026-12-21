@@ -844,11 +844,15 @@ test("dashboard panels use Dice headers without repeating page icons", async ({ 
     ['settings/commands', 'Global Command Modules'],
     ['settings/logging', 'Audit Logging'],
     ['settings/reports', 'Report System'],
-    ['settings/dashboard', 'Custom Dashboard'],
+    ['settings/dashboard', 'Navigation and accent'],
     ['verification', 'Toggle Verification'],
   ]) {
     await page.goto(`/dashboard/${serverId}/${route}`);
     await expect(page.locator('[data-slot="page-icon"]')).toHaveCount(1);
+    if (route === 'settings/dashboard') {
+      await expect(page.getByRole('heading', { name: 'Custom Dashboard', level: 1, exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Dashboard identity', level: 2 })).toHaveAttribute('data-slot', 'card-title');
+    }
     const titleElement = page.getByRole('heading', { name: title, level: 2, exact: true });
     await expect(titleElement).toHaveAttribute('data-slot', 'card-title');
     const header = page.locator('[data-slot="card-header"]').filter({ has: titleElement });

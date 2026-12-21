@@ -1183,6 +1183,7 @@ print(result.user.robloxUsername, result.roles.serverStaff, result.presence.inGa
                     title="How a marketplace module runs"
                     description="A module is uploaded once, reviewed by staff, enabled per Discord server, then installed into Roblox by the Studio plugin. The uploaded Luau returns a table of hooks and commands. Ro-Link provides the context object at runtime."
                 >
+                    <a className="underline underline-offset-4" href="/docs#dashboard-widgets">Build a dashboard widget for your module</a>
                     <InfoGrid
                         items={[
                             {
@@ -1737,6 +1738,59 @@ end)`}
     }
 }`}
                     </CodeBlock>
+                </SectionCard>
+            </div>
+        ),
+    },
+    {
+        id: 'dashboard-widgets',
+        category: 'Developer',
+        eyebrow: 'Marketplace modules',
+        title: 'Dashboard widgets',
+        summary: 'Add a widget to your module so communities can display game logs, shift data or custom events on their homepages and staff pages.',
+        icon: Icons.Terminal,
+        stats: [
+            { label: 'Location', value: 'Server entrypoint' },
+            { label: 'Widgets per module', value: 'Up to 20' },
+            { label: 'Columns per widget', value: '1–10' },
+        ],
+        toc: [
+            { id: 'declare', title: 'Declare a widget' },
+            { id: 'events', title: 'Send custom events' },
+            { id: 'publish', title: 'Publish and test' },
+        ],
+        content: (
+            <div className="space-y-6">
+                <SectionCard id="declare" eyebrow="Module source" title="Declare a widget"
+                    description="Add one Luau comment per widget in the server entrypoint. Keep each JSON declaration on one line. Ro-Link validates the declaration and renders the widget using the community’s dashboard theme.">
+                    <CodeBlock label="Shift leaderboard">{'-- @rolink-widget {"id":"shift-time","title":"Staff time (seconds)","source":"leaderboard","display":"bars","columns":[{"field":"username","label":"Staff"},{"field":"seconds","label":"Seconds"}]}'}</CodeBlock>
+                    <DataTable headers={['Field', 'How to use it']} rows={[
+                        ['id', 'Choose a unique, stable ID within your module. Use 1–80 letters, digits, hyphens or underscores. Changing it breaks saved page references.'],
+                        ['title and description', 'Provide a title up to 100 characters. The optional marketplace description allows 300 characters.'],
+                        ['source', 'Choose servers, players, runtime, commands, reports, history, leaderboard, activity, active or personal.'],
+                        ['columns', 'Each entry pairs a source field with a visible label. Include at least one column even for a count.'],
+                        ['display', 'table shows selected columns. bars uses the first column for labels and the last for values. sum totals the first column. count counts matching rows.'],
+                        ['filter', 'Optionally match a substring in each row. Use up to 120 characters.'],
+                        ['event', 'Optional for runtime only. Use the same character rules as id and match the event name in your server log.'],
+                    ]} />
+                </SectionCard>
+                <SectionCard id="events" eyebrow="Runtime logs" title="Send custom events"
+                    description="Enable server runtime logging. Place the declaration in the entrypoint and emit a JSON object when the event happens. This example displays one row per shop sale.">
+                    <CodeBlock label="Server Luau">{`-- @rolink-widget {"id":"sales","title":"Shop sales","source":"runtime","event":"store-sales","display":"table","columns":[{"field":"product","label":"Product"},{"field":"amount","label":"Coins"}]}
+local HttpService = game:GetService("HttpService")
+print("[widget:store-sales] " .. HttpService:JSONEncode({product = "Helmet", amount = 15}))`}</CodeBlock>
+                    <p>Keep the space after the closing bracket. The example produces a row showing Helmet and 15. Ro-Link supplies job_id and created_at from the log. Client messages and malformed JSON are ignored.</p>
+                    <p>Widgets read up to 200 recent runtime entries. Any server script can emit the same event name. Use these figures for monitoring only and keep secrets and private player data out of logs.</p>
+                </SectionCard>
+                <SectionCard id="publish" eyebrow="Custom dashboards" title="Publish and test"
+                    description="Submit the module for review. Once published, its marketplace listing shows the widget titles and descriptions. Server owners choose where to display each widget.">
+                    <ol className="list-decimal space-y-3 pl-5">
+                        <li>Install and enable the module on a server with a custom dashboard. For custom events, run the updated module in Roblox.</li>
+                        <li>Open Settings → Dashboard → Page builder. Choose a template or a blank page, then select Add widget and choose your module’s widget.</li>
+                        <li>Arrange and resize the widget. Set the default homepage or assign a homepage to a Discord role. The first matching visible page in navigation order wins.</li>
+                        <li>Preview the layout and save a draft. Publish when ready, then check the page with a member who has access to the source data. Role preview uses the editor’s data permissions.</li>
+                    </ol>
+                    <p>If the widget disappears, check publication status, installation, module activation and member permissions. For an empty table, check source field names, filters and recent events. Restore missing modules or remove unavailable widgets before publishing again.</p>
                 </SectionCard>
             </div>
         ),

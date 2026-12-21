@@ -1,4 +1,5 @@
 'use client';
+import { Domain } from './Domain';
 import { CustomSignIn } from '@/components/dashboard/CustomSignIn';
 import { useDashboardFeedback } from '@/components/dashboard/DashboardFeedback';
 import { useSuccessNotice } from '@/hooks/use-success-notice';
@@ -202,12 +203,7 @@ const DEFAULT_SAVED_SETTINGS: SavedSettingsSnapshot = {
 };
 
 function normalizeDashboardMetadata(metadata?: Partial<CustomDashboardMetadata> | null): CustomDashboardMetadata {
-    return {
-        title: metadata?.title || "",
-        description: metadata?.description || "",
-        logoUrl: metadata?.logoUrl || "",
-        supportUrl: metadata?.supportUrl || "",
-    };
+    return normalizeCustomDashboardMetadata(metadata);
 }
 
 function getComparableSettingsForView(settings: SavedSettingsSnapshot, view: SettingsView) {
@@ -897,6 +893,9 @@ export default function SettingsClient({ view = 'overview' }: SettingsClientProp
             <div className="mb-7">
                 <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><PageIcon name={view === "overview" ? "settings" : view} />{pageCopy.title}</h1>
                 <p className="mt-1 text-sm text-muted-foreground">{pageCopy.description}</p>
+                {view === 'dashboard' && hasCustomDashboardSetup && <Button asChild variant="outline" size="sm" className="mt-3">
+                    <Link href={`/dashboard/${id}/settings/pages`}>Open page builder <LucideArrowRight className="size-4"/></Link>
+                </Button>}
             </div>
 
             <div className="space-y-6">
@@ -1061,6 +1060,29 @@ export default function SettingsClient({ view = 'overview' }: SettingsClientProp
                         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
                             <div className="min-w-0 space-y-6">
                                 <Card>
+                                    <CardHeader><CardTitle>Navigation and accent</CardTitle><CardDescription>Try a layout here before saving it for your staff.</CardDescription></CardHeader>
+                                    <CardContent className="grid gap-3">
+                                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                            {CUSTOM_DASHBOARD_LAYOUTS.map(({id,name,description},i)=><Button type="button" key={id} title={description} variant="outline" onClick={()=>setCustomDashboardLayout(id)} aria-pressed={customDashboardLayout===id} className={`h-auto flex-col whitespace-normal p-2 text-xs ${customDashboardLayout===id?'border-primary bg-primary/5':'bg-card'}`}>
+                                                <span aria-hidden className="relative block h-16 w-full overflow-hidden rounded-md border border-border bg-background">
+                                                    <span className={`absolute ${customDashboardLayout===id?'bg-primary/60':'bg-muted-foreground/40'} ${['inset-y-0 left-0 w-1/4','inset-y-0 left-0 w-[12%]','inset-x-0 top-0 h-3','bottom-1 left-1/4 w-1/2 rounded h-2','inset-y-0 left-0 w-1/3 border-l-[10px] border-background/50','top-2 left-2 size-2 rounded-sm'][i]}`}/>
+                                                    <span style={{left:['30%','17%','5%','5%','37%','19%'][i],top:i===2?18:7,bottom:i===3?16:7}} className="absolute right-2 flex flex-col gap-1">
+                                                        <span className="h-1 w-2/5 rounded bg-foreground/40"/><span className="grid h-3 grid-cols-3 gap-1">{[1,2,3].map(j=><span key={j} className="rounded-sm bg-muted"/>)}</span><span className="flex-1 rounded-sm bg-muted"/>
+                                                    </span>
+                                                </span>
+                                                {name}
+                                            </Button>)}
+                                        </div>
+                                        <Select aria-label="Navigation layout" value={customDashboardLayout} options={CUSTOM_DASHBOARD_LAYOUTS.map(({ id, name }) => ({ value: id, label: name }))} onValueChange={value => setCustomDashboardLayout(value as CustomDashboardLayout)}/>
+                                        <p className="text-sm text-muted-foreground">{CUSTOM_DASHBOARD_LAYOUTS.find(item => item.id === customDashboardLayout)?.description}</p>
+                                        <span>Accent color</span>
+                                        <div className="flex flex-wrap gap-2">{CUSTOM_DASHBOARD_THEMES.map(({id,name,accent})=><Button key={id} type="button" size="sm" variant="outline" aria-pressed={!customDashboardMetadata.accent&&customDashboardTheme===id} className={!customDashboardMetadata.accent&&customDashboardTheme===id?'border-primary bg-primary/5':'bg-card'} onClick={()=>{setCustomDashboardTheme(id);updateCustomDashboardMetadata('accent','')}}><span className="size-3 rounded-full" style={{backgroundColor:accent}}/>{name}</Button>)}</div>
+                                        <label className="grid gap-2">Custom hex color<Input value={customDashboardMetadata.accent||''} placeholder="#38bdf8" maxLength={7} onChange={e=>updateCustomDashboardMetadata('accent',e.target.value)}/></label>
+                                        <span>Default theme for new visitors</span>
+                                        <Select aria-label="Default theme" value={customDashboardMetadata.mode||''} onValueChange={v=>updateCustomDashboardMetadata('mode',v)} options={['','light','dark','system'].map(value=>({value,label:value||'Ro-Link default'}))}/>
+                                    </CardContent>
+                                </Card>
+                                <Card>
                                     <CardHeader>
                                         <CardTitle>Dashboard identity</CardTitle>
                                         <CardDescription>Set the address and details staff see before signing in.</CardDescription>
@@ -1098,14 +1120,13 @@ export default function SettingsClient({ view = 'overview' }: SettingsClientProp
                                         ))}
                                     </CardContent>
                                 </Card>
+                                <Domain id={String(id)}/>
                                 <Card>
-                                    <CardHeader><CardTitle>Navigation and accent</CardTitle><CardDescription>Try a layout here before saving it for your staff.</CardDescription></CardHeader>
-                                    <CardContent className="grid gap-3">
-                                        <span>Navigation layout</span>
-                                        <Select aria-label="Navigation layout" value={customDashboardLayout} options={CUSTOM_DASHBOARD_LAYOUTS.map(({ id, name }) => ({ value: id, label: name }))} onValueChange={value => setCustomDashboardLayout(value as CustomDashboardLayout)}/>
-                                        <p className="text-sm text-muted-foreground">{CUSTOM_DASHBOARD_LAYOUTS.find(item => item.id === customDashboardLayout)?.description}</p>
-                                        <span>Accent color</span>
-                                        <Select aria-label="Accent color" value={customDashboardTheme} options={CUSTOM_DASHBOARD_THEMES.map(({ id, name }) => ({ value: id, label: name }))} onValueChange={value => setCustomDashboardTheme(value as CustomDashboardTheme)}/>
+                                    <CardHeader><CardTitle>Workspace preferences</CardTitle><CardDescription>Keep fields empty to use the standard dashboard.</CardDescription></CardHeader>
+                                    <CardContent className="grid gap-4">
+                                        {([['favicon','Favicon URL'],['footer','Workspace footer'],['denied','Access denied message'],['maintenance','Maintenance message · pauses member access while set']] as const).map(([key,label])=><label className="grid gap-2" key={key}>{label}<Input value={customDashboardMetadata[key]||''} onChange={e=>updateCustomDashboardMetadata(key,e.target.value)} maxLength={key==='footer'?80:key==='favicon'?500:300}/></label>)}
+                                        <label className="grid gap-2">Workspace links · original name | custom label in display order<Textarea placeholder={'Home | Overview\nStaff Shifts | Attendance'} value={customDashboardMetadata.navigation||''} maxLength={1200} onChange={e=>updateCustomDashboardMetadata('navigation',e.target.value)}/></label>
+                                        <label className="grid gap-2">Resources · label | HTTPS address<Textarea placeholder="Guide | https://example.org" value={customDashboardMetadata.resources||''} maxLength={1200} onChange={e=>updateCustomDashboardMetadata('resources',e.target.value)}/></label>
                                     </CardContent>
                                 </Card>
                             </div>

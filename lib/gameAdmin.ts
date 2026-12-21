@@ -239,7 +239,7 @@ export function aggregateDashboardPermissions(isAdmin: boolean, dashboardRoles: 
     return finalPerms;
 }
 
-export async function resolveDashboardUserPermissions(serverId: string, discordUserId: string) {
+export async function resolveDashboardUserPermissions(serverId: string, discordUserId: string, onRoles?: (roles: string[]) => void) {
     const guildContext = await getGuildContext(serverId, discordUserId);
 
     const isAdmin = computeIsAdmin(
@@ -251,6 +251,7 @@ export async function resolveDashboardUserPermissions(serverId: string, discordU
 
     const memberRoles = Array.isArray(guildContext.member?.roles) ? guildContext.member.roles : [];
 
+    onRoles?.(memberRoles.map(String));
     // PostgREST rejects `.in(column, [])`; with no roles, no dashboard role rows can match.
     const dashboardRoles = memberRoles.length === 0
         ? []

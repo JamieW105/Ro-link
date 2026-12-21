@@ -654,7 +654,7 @@ export default function CreatorModules({ moduleId }: { moduleId?: string }) {
                                 <CardHeader className="flex-row items-center justify-between border-b border-border">
                                     <div>
                                         <CardTitle>Source Code</CardTitle>
-                                        <CardDescription>Paste Luau source or upload a .lua, .luau, or .txt file.</CardDescription>
+                                        <CardDescription>Paste Luau source or upload a .lua, .luau, or .txt file. <Link className="underline" href="/dashboard/creator/widgets" target="_blank">Build dashboard widgets</Link></CardDescription>
                                     </div>
                                     <span className="shrink-0 font-mono text-xs text-muted-foreground">{form.sourceCode.length.toLocaleString()} chars</span>
                                 </CardHeader>

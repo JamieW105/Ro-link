@@ -20,6 +20,14 @@ export type CustomDashboardMetadata = {
     description: string;
     logoUrl: string;
     supportUrl: string;
+    favicon?: string;
+    accent?: string;
+    denied?: string;
+    maintenance?: string;
+    mode?: string;
+    footer?: string;
+    navigation?: string;
+    resources?: string;
 };
 
 export type CustomDashboardThemeOption = {
@@ -241,5 +249,13 @@ export function normalizeCustomDashboardMetadata(value: unknown): CustomDashboar
         description: limitString(metadata.description, 180),
         logoUrl: dashboardUrl(metadata.logoUrl),
         supportUrl: dashboardUrl(metadata.supportUrl),
+        favicon: dashboardUrl(metadata.favicon),
+        accent: /^#[0-9a-f]{6}$/i.test(String(metadata.accent)) ? String(metadata.accent) : '',
+        denied: limitString(metadata.denied, 300),
+        maintenance: limitString(metadata.maintenance, 300),
+        mode: ['dark','light','system'].includes(String(metadata.mode)) ? String(metadata.mode) : '',
+        footer: limitString(metadata.footer, 80),
+        navigation: limitString(metadata.navigation, 1200),
+        resources: limitString(metadata.resources, 1200),
     };
 }

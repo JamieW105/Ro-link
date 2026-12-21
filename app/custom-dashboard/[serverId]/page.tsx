@@ -1,5 +1,6 @@
 'use client';
 
+import { BrandPreferences } from '@/components/dashboard/BrandPreferences';
 import { CustomSignIn } from '@/components/dashboard/CustomSignIn';
 import { ThemeToggle } from '@/components/dashboard/ThemeToggle';
 import { Status } from '@/components/ui/status';
@@ -105,6 +106,7 @@ export default function CustomDashboardLandingPage() {
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-6 text-foreground">
+      <BrandPreferences metadata={dashboard?.metadata}/>
       <div className="absolute right-4 top-4">
         <ThemeToggle />
       </div>

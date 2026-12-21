@@ -72,6 +72,8 @@ The setup guide also includes the marketplace **Module Developer API** for add-o
 
 ### Dashboard UI
 
+See [Custom dashboards](DASHBOARD_PAGES.md) for setup, role-specific homepages, the page builder and developer-built marketplace widgets.
+
 Dashboard features use [Dice UI](https://diceui.com/) with its neutral light/dark themes,
 Lucide icons, and shared shadcn-compatible foundations in `components/ui`. See [AGENTS.md](./AGENTS.md) for the requirements
 for future feature changes. Use the header switcher to choose light or dark mode;

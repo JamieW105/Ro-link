@@ -1,3 +1,4 @@
+import { moduleWidgets } from './dashboardPages';
 import { createHash } from 'crypto';
 import { parseModuleCoverPaths } from './moduleCovers';
 
@@ -950,6 +951,7 @@ export function sanitizeAddonModuleInput(body: Record<string, unknown>, partial 
         if (!sourceCode) {
             errors.push('Module source code is required.');
         } else {
+            try { moduleWidgets(sourceCode); } catch (error) { errors.push((error as Error).message); }
             input.sourceCode = sourceCode;
             input.configSchema = parseModuleConfigSchema(sourceCode);
             const configVersion = parseModuleConfigVersion(sourceCode);

@@ -72,7 +72,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     const serverId = trimString(body?.serverId);
-    if (!serverId || !['start', 'stop'].includes(body?.action))
+    if (!serverId || !['start', 'stop', 'break'].includes(body?.action))
         return NextResponse.json(
             { error: 'Invalid shift action.' },
             { status: 400 },
@@ -119,13 +119,13 @@ export async function POST(req: Request) {
                 { status: 409 },
             );
     }
-    const { error } = await db.rpc('staff_shift_manual', {
+    const { error } = await db.rpc(body.action === 'break' ? 'staff_shift_pause' : 'staff_shift_manual', {
         p_server: serverId,
         p_job: jobId,
         p_discord: access.userId,
         p_roblox: String(user.roblox_id),
         p_username: user.roblox_username,
-        p_start: body.action === 'start',
+        ...(body.action === 'break' ? {} : { p_start: body.action === 'start' }),
     });
     if (error)
         return NextResponse.json(
