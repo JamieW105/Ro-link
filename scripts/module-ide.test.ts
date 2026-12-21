@@ -6,7 +6,8 @@ import { buildModuleProjectPackage, normalizeModuleProjectPath, normalizeModuleS
 import { MODULE_CATEGORIES, parseModuleCategory } from '../lib/moduleCategories';
 import { validateBridgeEvent } from '../lib/moduleStudioBridge';
 import { validateModuleUiTree } from '../lib/moduleUiSchema';
-import { normalizeAddonModule } from '../lib/modules';
+import { configBlock, generateConfig } from '../components/dashboard/ide/tools';
+import { normalizeAddonModule, parseModuleConfigSchema } from '../lib/modules';
 import { canRestoreApprovedModuleVersion, getModulePackageServerSource, getModuleVersionKey } from '../lib/moduleApprovedVersion';
 import { getNewModuleScriptSource, isModuleIdeVisibleFile } from '../lib/moduleFileRules';
 import { compareModuleVersions, isModuleVersionGreater, MODULE_VERSION_PATTERN, suggestNextModuleVersion } from '../lib/moduleVersions';
@@ -166,4 +167,20 @@ test('IDE schema can be reapplied and enforces revision checks and service-only 
     } finally {
         await db.close();
     }
+});
+
+test('visual settings round-trip through the publishing parser and preserve manual code', () => {
+    const fields = [
+        { key: 'coins', type: 'integer', value: '250', label: 'Daily reward', description: 'Coins per claim' },
+        { key: 'announce', type: 'bool', value: 'true', label: 'Notify', description: 'Send notification' },
+        { key: 'message', type: 'string', value: 'Hello', label: 'Welcome', description: '' },
+    ];
+    const source = generateConfig(fields) + '\n\nreturn {}';
+    assert.deepEqual(configBlock(source), { fields, rest: 'return {}' });
+    const schema = parseModuleConfigSchema(source);
+    assert.equal(schema.coins.defaultValue, 250);
+    assert.equal(schema.announce.defaultValue, true);
+    assert.equal(schema.message.defaultValue, 'Hello');
+    assert.equal(configBlock('local CONFIG = {}'), null);
+    assert.equal(configBlock(source.replace('Default = 250', 'Default = 100')), null);
 });

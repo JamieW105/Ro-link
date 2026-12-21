@@ -3,7 +3,7 @@
 import { useTheme } from 'next-themes';
 import Editor, { loader, type BeforeMount, type OnMount } from '@monaco-editor/react';
 import type * as Monaco from 'monaco-editor';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { moduleApiMetadata, moduleApiNames } from '@/lib/moduleApiMetadata';
 import { luauLanguageSuggestions } from '@/lib/luauLanguageSuggestions';
@@ -29,6 +29,9 @@ type ScriptApiNamespace = { n: string; d?: string; m: ScriptApiMember[] };
 type ScriptApiMetadata = { version: number; generatedAt: string; revision: string; sources: string[]; globals: ScriptApiMember[]; libraries: ScriptApiNamespace[]; dataTypes: ScriptApiNamespace[] };
 
 interface ModuleIdeEditorProps {
+    contrast?: boolean;
+    secondary?: boolean;
+    jump?: { path:string; line:number };
     value: string;
     path: string;
     language?: 'luau' | 'json';
@@ -326,6 +329,41 @@ function configureLuau(monaco: typeof Monaco, projectPaths: string[]) {
             },
         });
 
+        monaco.languages.registerDefinitionProvider('luau', {
+            provideDefinition(model, position) {
+                const word = model.getWordAtPosition(position)?.word;
+                if (!word || !/^[A-Za-z_]\w*$/.test(word)) return null;
+                const declaration = new RegExp('^\\s*(?:local\\s+)?function\\s+(?:[\\w.:]+[.:])?(' + word + ')\\s*\\(');
+                for (let line = 1; line <= model.getLineCount(); line++) {
+                    const match = declaration.exec(model.getLineContent(line));
+                    if (!match) continue;
+                    const column = match[0].lastIndexOf(word) + 1;
+                    return { uri: model.uri, range: new monaco.Range(line, column, line, column + word.length) };
+                }
+                return null;
+            },
+        });
+
+        monaco.languages.registerCodeActionProvider('luau', {
+            provideCodeActions(model, range, context) {
+                const actions: Monaco.languages.CodeAction[] = [];
+                for (const marker of context.markers) {
+                    if (marker.code !== 'unknown_rolink_api') continue;
+                    const name = model.getWordAtPosition({lineNumber: marker.startLineNumber, column: marker.startColumn + 8});
+                    const correction = Array.from(moduleApiNames).find(item => item.toLowerCase() === name?.word.toLowerCase());
+                    if (!name || !correction) continue;
+                    actions.push({
+                        title: 'Use context.' + correction, kind: 'quickfix', diagnostics: [marker],
+                        edit: { edits: [{ resource: model.uri, versionId: model.getVersionId(), textEdit: {
+                            range: new monaco.Range(marker.startLineNumber, name.startColumn, marker.startLineNumber, name.endColumn),
+                            text: correction,
+                        } }] },
+                    });
+                }
+                return { actions, dispose() {} };
+            },
+        });
+
         monaco.languages.registerSignatureHelpProvider('luau', {
             signatureHelpTriggerCharacters: ['(', ','],
             provideSignatureHelp(model, position) {
@@ -340,11 +378,20 @@ function configureLuau(monaco: typeof Monaco, projectPaths: string[]) {
     }).catch(() => undefined);
 }
 
-export default function ModuleIdeEditor({ value, path, language = 'luau', projectPaths, onChange, onSave, onDiagnostics }: ModuleIdeEditorProps) {
+export default function ModuleIdeEditor({ contrast, secondary, jump, value, path, language = 'luau', projectPaths, onChange, onSave, onDiagnostics }: ModuleIdeEditorProps) {
     const {resolvedTheme} = useTheme();
     const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
     const monacoRef = useRef<typeof Monaco | null>(null);
-    const modelPath = useMemo(() => `file:///rolink/${encodeURI(path)}`, [path]);
+    const modelPath = useMemo(() => `file:///rolink/${secondary ? 'split/' : ''}${encodeURI(path)}`, [path, secondary]);
+
+    useEffect(() => {
+        if (!jump || jump.path !== path) return;
+        const frame = requestAnimationFrame(() => {
+            editorRef.current?.setPosition({lineNumber:jump.line,column:1});
+            editorRef.current?.revealLineInCenter(jump.line);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [jump, path]);
 
     const beforeMount = useCallback<BeforeMount>((monaco) => {
         configureLuau(monaco, projectPaths);
@@ -361,6 +408,7 @@ export default function ModuleIdeEditor({ value, path, language = 'luau', projec
 
     const onMount = useCallback<OnMount>((editor, monaco) => {
         editorRef.current = editor;
+        if (jump?.path === path) editor.revealLineInCenter(jump.line);
         monacoRef.current = monaco;
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, onSave);
         editor.addAction({ id: 'rolink.format', label: 'Format Luau Document', keybindings: [monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF], run(instance) {
@@ -379,12 +427,12 @@ export default function ModuleIdeEditor({ value, path, language = 'luau', projec
             instance.executeEdits('rolink-format', [{ range: model.getFullModelRange(), text: formatted }]);
         } });
         refreshDiagnostics(editor.getValue(), path);
-    }, [language, onSave, path, refreshDiagnostics]);
+    }, [jump, language, onSave, path, refreshDiagnostics]);
 
     return <Editor
         path={modelPath}
         language={language}
-        theme={resolvedTheme === 'dark' ? 'vs-dark' : 'light'}
+        theme={resolvedTheme === 'dark' ? (contrast ? 'hc-black' : 'vs-dark') : (contrast ? 'hc-light' : 'light')}
         value={value}
         beforeMount={beforeMount}
         onMount={onMount}

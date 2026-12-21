@@ -47,6 +47,7 @@
     "discord-api-types": "^0.38.37",
     "discord.js": "14.26.4",
     "dotenv": "^17.2.3",
+    "luau-web": "^1.5.1",
     "lucide-react": "^1.27.0",
     "monaco-editor": "0.52.2",
     "next": "16.2.10",

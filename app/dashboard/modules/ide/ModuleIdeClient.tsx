@@ -1,5 +1,8 @@
 'use client';
 
+import { ModuleTools } from '@/components/dashboard/ide/ModuleTools';
+import { eventSnippet, toolNames, type Tool, type Script, type Snapshot } from '@/components/dashboard/ide/tools';
+import { BookOpen, Columns2, History, ListChecks, SlidersHorizontal, Scan, FileSearch } from 'lucide-react';
 import Link from 'next/link';
 
 import { useDashboardFeedback } from '@/components/dashboard/DashboardFeedback';
@@ -284,6 +287,19 @@ export default function ModuleIdeClient() {
   const [serverProblems, setServerProblems] = useState<ProjectProblem[]>([]);
   const [logs, setLogs] = useState<SyncLog[]>([]);
   const [bottomTab, setBottomTab] = useState<'problems' | 'output' | 'studio'>('problems');
+  const [contrast, setContrast] = useState(false);
+  const [shortcut, setShortcut] = useState<Tool>('Run module tests');
+  const lastCheckpoint = useRef(0);
+  useEffect(() => {
+    setContrast(localStorage.getItem('rolink-ide-contrast') === 'true');
+    const saved = localStorage.getItem('rolink-ide-shortcut');
+    const match = toolNames.find((name) => name === saved);
+    if (match) setShortcut(match);
+  }, []);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [splitId, setSplitId] = useState('');
+  const [jump, setJump] = useState<{ path: string; line: number }>();
+  const [checkpoints, setCheckpoints] = useState<Snapshot[]>([]);
   const [filesVisible, setFilesVisible] = useState(true);
   const [diagnosticsVisible, setDiagnosticsVisible] = useState(true);
   const [compactLayout, setCompactLayout] = useState(false);
@@ -488,6 +504,11 @@ export default function ModuleIdeClient() {
   useEffect(() => {
     if (!moduleId) return;
     localStorage.setItem('rolink-module-ide-last-module', moduleId);
+    lastCheckpoint.current = 0;
+    setCheckpoints([]);
+    setSplitId('');
+    setJump(undefined);
+    setTool(null);
     setTabs([]);
     setActiveTab('');
     setDiagnostics({});
@@ -518,6 +539,49 @@ export default function ModuleIdeClient() {
   const activeProjectId = activeTab.startsWith('project:') ? activeTab.slice(8) : '';
   const activeFile = project?.files.find((file) => file.id === activeProjectId) || null;
   const activeDraft = activeFile ? drafts[activeFile.id] : null;
+  const scripts = useMemo(
+    () =>
+      project?.files
+        .filter((f) => ['server_script', 'client_script', 'shared_module'].includes(f.kind))
+        .map((f) => ({ id: f.id, path: f.path, kind: f.kind, source: drafts[f.id]?.value ?? f.sourceCode ?? '' })) ||
+      [],
+    [drafts, project],
+  );
+  const activeScript = scripts.find((f) => f.id === activeProjectId);
+  const second = activeScript && scripts.find((f) => f.id === splitId && f.id !== activeProjectId);
+  const entry = scripts.find((f) => f.path === (project?.project.manifest.entrypoints as { server?: string })?.server);
+  const checkpoint = (name: string) => setCheckpoints((old) => [{ name, files: scripts }, ...old].slice(0, 12));
+  const focus = () => {
+    const visible = !filesVisible && !diagnosticsVisible;
+    setFilesVisible(visible);
+    setDiagnosticsVisible(visible);
+  };
+  const openScript = (file: Script, line?: number) => {
+    const target = project?.files.find((item) => item.id === file.id);
+    if (!target) return;
+    setTool(null);
+    if (file.id === splitId) setSplitId('');
+    setJump(line ? { path: file.path, line } : undefined);
+    openProjectFile(target);
+  };
+  function applyScripts(updates: Script[]) {
+    if (!updates.length) return;
+    if (updates.some((file) => !drafts[file.id] || drafts[file.id].status === 'conflict')) {
+      setTool(null);
+      setError('Resolve script conflicts before applying changes.');
+      return;
+    }
+    lastCheckpoint.current = Date.now();
+    checkpoint('Before edit · ' + new Date().toLocaleTimeString());
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const file of updates)
+        next[file.id] = { ...current[file.id], value: file.source, dirty: true, status: 'dirty' };
+      return next;
+    });
+    openScript(updates[0]);
+    void saveAll();
+  }
   const hasDirty = Object.values(drafts).some((draft) => draft.dirty) || Boolean(studioScript?.dirty);
 
   useEffect(() => {
@@ -538,6 +602,15 @@ export default function ModuleIdeClient() {
       const draft = draftsRef.current[fileId];
       if (!currentProject || !file || !draft?.dirty) return true;
       const value = draft.value;
+      if (Date.now() - lastCheckpoint.current > 60000) {
+        lastCheckpoint.current = Date.now();
+        const files = currentProject.files
+          .filter((f) => ['server_script', 'client_script', 'shared_module'].includes(f.kind))
+          .map((f) => ({ id: f.id, path: f.path, kind: f.kind, source: f.sourceCode || '' }));
+        setCheckpoints((old) =>
+          [{ name: 'Auto · Revision ' + currentProject.project.revision, files }, ...old].slice(0, 12),
+        );
+      }
       setDrafts((current) => ({ ...current, [fileId]: { ...current[fileId], status: 'saving' } }));
       try {
         let nextFileRevision = draft.revision + 1;
@@ -874,6 +947,14 @@ export default function ModuleIdeClient() {
     }, 900);
     return () => window.clearTimeout(timer);
   }, [activeDraft?.value, activeDraft?.dirty, activeDraft?.status, activeFile, saveProjectFile]);
+
+  useEffect(() => {
+    if (!splitId || splitId === activeProjectId) return;
+    const draft = drafts[splitId];
+    if (!draft?.dirty || draft.status !== 'dirty') return;
+    const id = window.setTimeout(() => void saveProjectFile(splitId), 900);
+    return () => window.clearTimeout(id);
+  }, [activeProjectId, drafts, saveProjectFile, splitId]);
 
   const sendEvents = useCallback(
     async (
@@ -1214,6 +1295,7 @@ export default function ModuleIdeClient() {
       setCreatorTerms(false);
       setUseTerms(false);
       setPublishCheck(check);
+      setDiagnosticsVisible(true);
       setBottomTab('problems');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Validation failed.');
@@ -1303,6 +1385,11 @@ export default function ModuleIdeClient() {
     const onKey = (event: KeyboardEvent) => {
       if (!projectRef.current || document.querySelector('[data-slot="dialog-content"]')) return;
       if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.shiftKey && event.key === 'Enter') {
+        event.preventDefault();
+        setTool(shortcut);
+        return;
+      }
       if (event.key.toLowerCase() === 'p') {
         event.preventDefault();
         setQuickMode(event.shiftKey ? 'commands' : 'files');
@@ -1316,7 +1403,7 @@ export default function ModuleIdeClient() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeFile, saveProjectFile, saveStudioScript, studioScript]);
+  }, [activeFile, saveProjectFile, saveStudioScript, studioScript, shortcut]);
 
   const beginResize = (kind: 'left' | 'bottom', event: ReactPointerEvent) => {
     event.preventDefault();
@@ -1353,7 +1440,48 @@ export default function ModuleIdeClient() {
     project?.files
       .filter((file) => file.kind !== 'folder' && file.path.toLowerCase().includes(quickQuery.toLowerCase()))
       .slice(0, 20) || [];
+  function toggleSplit() {
+    const other = scripts.find((f) => f.id !== activeProjectId);
+    if (second) {
+      setSplitId('');
+      return;
+    }
+    if (!activeScript || !other) {
+      setError('Open a project script and create a second script to split the editor.');
+      return;
+    }
+    setSplitId(other.id);
+  }
+  function exportProject() {
+    if (!project) return;
+    const a = document.createElement('a');
+    const files = project.files.map((file) => ({ ...file, sourceCode: drafts[file.id]?.value ?? file.sourceCode }));
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ manifest: project.project.manifest, files }, null, 2)], { type: 'application/json' }),
+    );
+    a.download = 'module-' + project.module.id + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   const commands = [
+    ...toolNames.map((name) => ({ label: name, run: () => setTool(name) })),
+    { label: 'View permissions', run: () => setTool('Inspector') },
+    { label: 'Go to definition', run: () => setTool('Inspector') },
+    { label: 'Compare versions', run: () => setTool('Version history') },
+    { label: 'Validate module', run: () => setTool('Publish readiness') },
+    { label: 'Toggle focus mode', run: focus },
+    { label: 'Toggle split editor', run: toggleSplit },
+    { label: 'Export module', run: exportProject },
+    { label: 'Create shared module', run: () => setNewItem({ kind: 'shared_module', name: '' }) },
+    ...(activeScript
+      ? [
+          {
+            label: 'Generate player joined handler',
+            run: () => applyScripts([{ ...activeScript, source: eventSnippet + '\n' + activeScript.source }]),
+          },
+        ]
+      : []),
+    ...(studioScript ? [{ label: 'Save to Studio', run: () => void saveStudioScript() }] : []),
     { label: 'Save all files', run: () => void saveAll() },
     { label: isModuleUpdate ? 'Update module' : 'Publish module', run: () => void preparePublish() },
     { label: 'Edit module info', run: openModuleInfo },
@@ -1394,7 +1522,9 @@ export default function ModuleIdeClient() {
       .catch((reason) => setError(reason.message));
   const mutable = (file: ProjectFile) => !['Server', 'Client', 'Shared', 'UI', 'module.json'].includes(file.path);
   return (
-    <div className={`flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh lg:min-h-0 ${!filesVisible && !diagnosticsVisible ? 'h-dvh' : ''}`}>
+    <div
+      className={`flex min-h-dvh flex-col bg-background text-foreground lg:h-dvh lg:min-h-0 ${!filesVisible && !diagnosticsVisible ? 'h-dvh' : ''}`}
+    >
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 [&_button_svg]:size-4">
         <Button type="button" asChild variant="ghost" size="icon" className="size-8" title="My modules">
           <Link href="/dashboard/creator/modules">
@@ -1404,13 +1534,13 @@ export default function ModuleIdeClient() {
         </Button>
         <h1 className="flex items-center gap-1 border-l border-border pl-2 text-sm font-semibold">
           <PageIcon name="modules" compact />
-          Module IDE
+          <span className="max-sm:sr-only">Module IDE</span>
         </h1>
         {project && (
           <>
             <Input
               aria-label="Module name"
-              className="h-8 w-36 border-transparent bg-muted font-medium shadow-none sm:w-44"
+              className="h-8 w-32 max-sm:flex-1 border-transparent bg-muted font-medium shadow-none sm:w-44"
               value={moduleName}
               maxLength={120}
               onChange={(event) => {
@@ -1447,15 +1577,19 @@ export default function ModuleIdeClient() {
             >
               <Terminal /> Commands <kbd className="text-muted-foreground">Ctrl/⌘ ⇧ P</kbd>
             </Button>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:order-last max-sm:w-full max-sm:justify-between max-sm:gap-1 max-sm:[&_button]:px-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setTool('Run module tests')}>
+                <Play />
+                Test
+              </Button>
               {connected ? (
                 <Status variant="success">
                   <span className="size-1.5 rounded-full bg-current" />
-                  Studio connected
+                  Studio<span className="max-sm:sr-only"> connected</span>
                 </Status>
               ) : (
                 <Button type="button" variant="outline" size="sm" onClick={() => void pair()}>
-                  Connect Studio
+                  <span className="max-sm:sr-only">Connect </span>Studio
                 </Button>
               )}
               <Button
@@ -1541,357 +1675,513 @@ export default function ModuleIdeClient() {
           )}
         </Card>
       ) : (
-        <main
-          className="grid min-h-0 flex-1"
-          style={{
-            gridTemplateColumns: compactLayout || !filesVisible ? 'minmax(0,1fr)' : `${leftWidth}px 3px minmax(0,1fr)`,
-          }}
-        >
-          <Card
-            id="project-files"
-            className={
-              filesVisible
-                ? 'flex min-h-0 flex-col overflow-hidden rounded-none border-0 border-b bg-muted/40 shadow-none lg:border-0'
-                : 'hidden'
-            }
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <nav
+            aria-label="Editor tools"
+            className="flex shrink-0 gap-1 overflow-auto border-b border-border bg-muted/50 p-1 lg:flex-col lg:border-b-0 lg:border-r lg:py-3"
           >
-            <CardHeader className="gap-3 p-3">
-              <CardTitle className="flex items-center justify-between text-sm">
-                Project files
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setNewItem({ kind: 'server_script', name: '' })}
-                >
-                  <Plus />
-                  New
-                </Button>
-              </CardTitle>
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
-                <Input
-                  className="h-8 bg-background pl-8 text-sm shadow-none"
-                  aria-label="Search files"
-                  placeholder="Search files"
-                  value={fileSearch}
-                  onChange={(e) => setFileSearch(e.target.value)}
-                />
-              </div>
-            </CardHeader>
-            <CardContent className="max-h-60 min-h-0 flex-1 overflow-auto px-3 max-lg:flex-none lg:max-h-none">
-              {connected && (
-                <div className="mb-3">
-                  <Select
-                    aria-label="Studio Explorer"
-                    value=""
-                    disabled={!!studioRequest || studioScript?.saving}
-                    options={[
-                      { value: '', label: studioRequest ? 'Opening script…' : 'Browse Studio', disabled: true },
-                      ...studioItems.map((node) => ({
-                        value: node.id,
-                        label: (node.isScript ? 'Open ' : 'Load children of ') + node.path,
-                      })),
-                    ]}
-                    onValueChange={(id) => void openStudioItem(id)}
-                  />
-                </div>
-              )}
-              {flatFiles.map(({ file, depth }) => (
-                <div
-                  key={file.id}
-                  className={`group flex items-center rounded-md ${activeFile?.id === file.id ? 'bg-accent ring-1 ring-border' : ''}`}
-                  style={{ paddingLeft: depth * 16 }}
-                >
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    aria-current={activeFile?.id === file.id ? 'page' : undefined}
-                    className="h-9 min-w-0 flex-1 justify-start px-2 text-[13px]"
-                    aria-expanded={file.kind === 'folder' ? expanded.has(file.path) : undefined}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setActions(file);
-                    }}
-                    onClick={() => {
-                      setSelectedFileId(file.id);
-                      openProjectFile(file);
-                    }}
-                    draggable={mutable(file)}
-                    onDragStart={(e) => e.dataTransfer.setData('text/rolink-file', file.id)}
-                    onDragOver={(e) => {
-                      if (file.kind === 'folder') e.preventDefault();
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const moving = project.files.find((f) => f.id === e.dataTransfer.getData('text/rolink-file'));
-                      if (moving && file.kind === 'folder' && moving.id !== file.id)
-                        void performFileAction({ action: 'move', id: moving.id, path: file.path + '/' + moving.name });
-                    }}
-                  >
-                    {fileIcon(file, expanded.has(file.path))}
-                    <span className="truncate">
-                      {file.name}
-                      {drafts[file.id]?.dirty ? ' *' : ''}
-                    </span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [&_svg]:size-4"
-                    aria-label={'Actions for ' + file.name}
-                    onClick={() => setActions(file)}
-                  >
-                    <Ellipsis />
-                  </Button>
-                </div>
-              ))}
-              {!flatFiles.length && <p className="text-sm text-muted-foreground">No matching files.</p>}
-            </CardContent>
-            <CardDescription className="border-t border-border px-4 py-3 text-xs">
-              Revision {project.project.revision}
-              {project.project.requiredRuntimeVersion && ` · Runtime ${project.project.requiredRuntimeVersion}`}
-            </CardDescription>
-          </Card>
-          {!compactLayout && filesVisible && (
-            <div
-              onPointerDown={(e) => beginResize('left', e)}
-              className="cursor-col-resize touch-none bg-border hover:bg-ring"
-            />
-          )}
-          <section
-            className="grid min-h-0 min-w-0"
+            {(
+              [
+                ['Find in project', Search],
+                ['Configuration', SlidersHorizontal],
+                ['Version history', History],
+                ['API reference', BookOpen],
+                ['Inspector', FileSearch],
+                ['Publish readiness', ListChecks],
+              ] as const
+            ).map(([name, Icon]) => (
+              <Button
+                key={name}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={name}
+                title={name}
+                onClick={() => setTool(name)}
+              >
+                <Icon className="size-[17px]" />
+              </Button>
+            ))}
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              title="Toggle focus mode"
+              aria-label="Toggle focus mode"
+              aria-pressed={!filesVisible && !diagnosticsVisible}
+              className="size-9 shrink-0 lg:mt-auto"
+              onClick={focus}
+            >
+              <Scan className="size-4" />
+            </Button>
+          </nav>
+          <main
+            className="grid min-h-0 min-w-0 flex-1"
             style={{
-              gridTemplateRows: compactLayout
-                ? `${filesVisible || diagnosticsVisible ? '65dvh' : 'minmax(0,1fr)'} ${diagnosticsVisible ? '15rem' : 'auto'}`
-                : diagnosticsVisible
-                  ? `minmax(0,1fr) 3px min(${bottomHeight}px,35%)`
-                  : 'minmax(0,1fr) auto',
+              gridTemplateColumns:
+                compactLayout || !filesVisible ? 'minmax(0,1fr)' : `${leftWidth}px 3px minmax(0,1fr)`,
             }}
           >
-            <Card className="flex min-h-0 flex-col overflow-hidden rounded-none border-0 shadow-none">
-              <CardHeader className="gap-0 p-0">
-                <CardTitle className="sr-only">Editor</CardTitle>
-                <div className="flex items-center border-b border-border bg-muted/60 [&_svg]:size-4">
+            <Card
+              id="project-files"
+              className={
+                filesVisible
+                  ? 'flex min-h-0 flex-col overflow-hidden rounded-none border-0 border-b bg-muted/40 shadow-none lg:border-0'
+                  : 'hidden'
+              }
+            >
+              <CardHeader className="gap-3 p-3">
+                <CardTitle className="flex items-center justify-between text-sm">
+                  Project files
                   <Button
                     type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="mx-1 size-8 shrink-0"
-                    aria-controls="project-files"
-                    aria-expanded={filesVisible}
-                    aria-label="Project files"
-                    title="Toggle project files"
-                    onClick={() => setFilesVisible(!filesVisible)}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setNewItem({ kind: 'server_script', name: '' })}
                   >
-                    <PanelLeft />
+                    <Plus />
+                    New
                   </Button>
-                  <div className="flex min-w-0 flex-1 overflow-x-auto">
-                    {tabs.map((key) => {
-                      const file = project.files.find((item) => 'project:' + item.id === key);
-                      const name = file?.name || studioScript?.path || 'Studio';
-                      return (
-                        <div
-                          key={key}
-                          className={`flex shrink-0 items-center border-r border-border border-t-2 pr-1 ${activeTab === key ? 'border-t-primary bg-card' : 'border-t-transparent text-muted-foreground'}`}
-                        >
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-10 rounded-none pr-2"
-                            aria-pressed={activeTab === key}
-                            onClick={() => setActiveTab(key)}
-                          >
-                            {file && fileIcon(file, false)}
-                            {name}
-                            {file && drafts[file.id]?.dirty ? ' *' : ''}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="size-7 text-muted-foreground"
-                            aria-label={'Close ' + name}
-                            onClick={() => void closeTab(key)}
-                          >
-                            <X />
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-9 shrink-0 xl:hidden"
-                    aria-label="Commands"
-                    onClick={() => {
-                      setQuickQuery('');
-                      setQuickMode('commands');
-                    }}
-                  >
-                    <Terminal />
-                  </Button>
-                </div>
-                <CardDescription className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs">
-                  <span className="truncate">
-                    {activeFile?.path || studioScript?.path || 'Open a file to start editing.'}
-                  </span>
-                  {activeTab && (
-                    <span>{activeFile?.kind === 'manifest' ? 'JSON' : activeFile?.kind === 'ui' ? 'UI' : 'Luau'}</span>
-                  )}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="min-h-0 flex-1 overflow-auto p-0">
-                {activeFile && activeDraft ? (
-                  <ModuleIdeEditor
-                    value={activeDraft.value}
-                    path={activeFile.path}
-                    language={activeFile.kind === 'manifest' ? 'json' : 'luau'}
-                    projectPaths={project?.files.map((file) => file.path) || []}
-                    onChange={(value) =>
-                      setDrafts((current) => ({
-                        ...current,
-                        [activeFile.id]: {
-                          ...current[activeFile.id],
-                          value,
-                          dirty: value !== activeFile.sourceCode,
-                          status: value !== activeFile.sourceCode ? 'dirty' : 'saved',
-                        },
-                      }))
-                    }
-                    onSave={() => void saveProjectFile(activeFile.id)}
-                    onDiagnostics={(items) => setDiagnostics((current) => ({ ...current, [activeFile.path]: items }))}
+                </CardTitle>
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
+                  <Input
+                    className="h-8 bg-background pl-8 text-sm shadow-none"
+                    aria-label="Search files"
+                    placeholder="Search files"
+                    value={fileSearch}
+                    onChange={(e) => setFileSearch(e.target.value)}
                   />
-                ) : activeFile?.kind === 'ui' ? (
-                  <>
-                    <UiTree value={activeFile.uiTree} />
-                    <pre className="text-xs">{JSON.stringify(activeFile.uiTree, null, 2)}</pre>
-                  </>
-                ) : activeTab.startsWith('studio:') && studioScript ? (
-                  <div className="flex h-full flex-col">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!studioScript.dirty || studioScript.saving}
-                      onClick={() => void saveStudioScript()}
-                    >
-                      Save to Studio
-                    </Button>
-                    <div className="min-h-0 flex-1">
-                      <ModuleIdeEditor
-                        value={studioScript.source}
-                        path={`Studio/${studioScript.path}`}
-                        projectPaths={project?.files.map((file) => file.path) || []}
-                        onChange={(value) =>
-                          setStudioScript((current) => (current ? { ...current, source: value, dirty: true } : current))
-                        }
-                        onSave={() => void saveStudioScript()}
-                        onDiagnostics={(items) =>
-                          setDiagnostics((current) => ({ ...current, [`Studio/${studioScript.path}`]: items }))
-                        }
-                      />
-                    </div>
+                </div>
+              </CardHeader>
+              <CardContent className="max-h-60 min-h-0 flex-1 overflow-auto px-3 max-lg:flex-none lg:max-h-none">
+                {connected && (
+                  <div className="mb-3">
+                    <Select
+                      aria-label="Studio Explorer"
+                      value=""
+                      disabled={!!studioRequest || studioScript?.saving}
+                      options={[
+                        { value: '', label: studioRequest ? 'Opening script…' : 'Browse Studio', disabled: true },
+                        ...studioItems.map((node) => ({
+                          value: node.id,
+                          label: (node.isScript ? 'Open ' : 'Load children of ') + node.path,
+                        })),
+                      ]}
+                      onValueChange={(id) => void openStudioItem(id)}
+                    />
                   </div>
-                ) : (
-                  <p className="p-4 text-sm text-muted-foreground">
-                    Select a script or press Ctrl/⌘ + P to find a file.
-                  </p>
                 )}
-              </CardContent>
-            </Card>
-            {!compactLayout && diagnosticsVisible && (
-              <div
-                onPointerDown={(e) => beginResize('bottom', e)}
-                className="cursor-row-resize touch-none bg-border hover:bg-ring"
-              />
-            )}
-            <Card className="flex min-h-0 flex-col overflow-hidden rounded-none border-0 border-t shadow-none">
-              <CardHeader className="bg-muted/40 px-2 py-1">
-                <CardTitle className="sr-only">Diagnostics</CardTitle>
-                <div className="flex flex-wrap items-center gap-1">
-                  {(['problems', 'output', 'studio'] as const).map((tab) => (
+                {flatFiles.map(({ file, depth }) => (
+                  <div
+                    key={file.id}
+                    className={`group flex items-center rounded-md ${activeFile?.id === file.id ? 'bg-accent ring-1 ring-border' : ''}`}
+                    style={{ paddingLeft: depth * 16 }}
+                  >
                     <Button
-                      key={tab}
                       type="button"
-                      size="sm"
                       variant="ghost"
-                      className={
-                        tab === bottomTab ? 'text-foreground underline underline-offset-8' : 'text-muted-foreground'
-                      }
-                      aria-pressed={tab === bottomTab}
+                      aria-current={activeFile?.id === file.id ? 'page' : undefined}
+                      className="h-9 min-w-0 flex-1 justify-start px-2 text-[13px]"
+                      aria-expanded={file.kind === 'folder' ? expanded.has(file.path) : undefined}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setActions(file);
+                      }}
                       onClick={() => {
-                        setBottomTab(tab);
-                        setDiagnosticsVisible(true);
+                        setSelectedFileId(file.id);
+                        openProjectFile(file);
+                      }}
+                      draggable={mutable(file)}
+                      onDragStart={(e) => e.dataTransfer.setData('text/rolink-file', file.id)}
+                      onDragOver={(e) => {
+                        if (file.kind === 'folder') e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const moving = project.files.find((f) => f.id === e.dataTransfer.getData('text/rolink-file'));
+                        if (moving && file.kind === 'folder' && moving.id !== file.id)
+                          void performFileAction({
+                            action: 'move',
+                            id: moving.id,
+                            path: file.path + '/' + moving.name,
+                          });
                       }}
                     >
-                      {tab === 'problems'
-                        ? 'Problems (' + allProblems.length + ')'
-                        : tab === 'output'
-                          ? 'Output'
-                          : 'Studio sync'}
+                      {fileIcon(file, expanded.has(file.path))}
+                      <span className="truncate">
+                        {file.name}
+                        {drafts[file.id]?.dirty ? ' *' : ''}
+                      </span>
                     </Button>
-                  ))}
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="ml-auto size-8"
-                    aria-expanded={diagnosticsVisible}
-                    aria-controls="diagnostic-content"
-                    aria-label="Diagnostics"
-                    onClick={() => setDiagnosticsVisible(!diagnosticsVisible)}
-                  >
-                    {diagnosticsVisible ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent
-                id="diagnostic-content"
-                hidden={!diagnosticsVisible}
-                className="space-y-1 overflow-auto p-4 text-sm text-muted-foreground"
-              >
-                {bottomTab === 'problems' ? (
-                  allProblems.length ? (
-                    allProblems.map((problem, index) => (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 text-muted-foreground [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [&_svg]:size-4"
+                      aria-label={'Actions for ' + file.name}
+                      onClick={() => setActions(file)}
+                    >
+                      <Ellipsis />
+                    </Button>
+                  </div>
+                ))}
+                {!flatFiles.length && <p className="text-sm text-muted-foreground">No matching files.</p>}
+              </CardContent>
+              <CardDescription className="border-t border-border px-4 py-3 text-xs">
+                Revision {project.project.revision}
+                {project.project.requiredRuntimeVersion && ` · Runtime ${project.project.requiredRuntimeVersion}`}
+              </CardDescription>
+            </Card>
+            {!compactLayout && filesVisible && (
+              <div
+                onPointerDown={(e) => beginResize('left', e)}
+                className="cursor-col-resize touch-none bg-border hover:bg-ring"
+              />
+            )}
+            <section
+              className="grid min-h-0 min-w-0"
+              style={{
+                gridTemplateRows: compactLayout
+                  ? `${filesVisible || diagnosticsVisible ? '65dvh' : 'minmax(0,1fr)'} ${diagnosticsVisible ? '15rem' : 'auto'}`
+                  : diagnosticsVisible
+                    ? `minmax(0,1fr) 3px min(${bottomHeight}px,35%)`
+                    : 'minmax(0,1fr) auto',
+              }}
+            >
+              <Card className="flex min-h-0 flex-col overflow-hidden rounded-none border-0 shadow-none">
+                <CardHeader className="gap-0 p-0">
+                  <CardTitle className="sr-only">Editor</CardTitle>
+                  <div className="flex items-center border-b border-border bg-muted/60 [&_svg]:size-4">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="mx-1 size-8 shrink-0"
+                      aria-controls="project-files"
+                      aria-expanded={filesVisible}
+                      aria-label="Project files"
+                      title="Toggle project files"
+                      onClick={() => setFilesVisible(!filesVisible)}
+                    >
+                      <PanelLeft />
+                    </Button>
+                    <div className="flex min-w-0 flex-1 overflow-x-auto">
+                      {tabs.map((key) => {
+                        const file = project.files.find((item) => 'project:' + item.id === key);
+                        const name = file?.name || studioScript?.path || 'Studio';
+                        return (
+                          <div
+                            key={key}
+                            className={`flex shrink-0 items-center border-r border-border border-t-2 pr-1 ${activeTab === key ? 'border-t-primary bg-card' : 'border-t-transparent text-muted-foreground'}`}
+                          >
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-10 rounded-none pr-2"
+                              aria-pressed={activeTab === key}
+                              onClick={() => setActiveTab(key)}
+                            >
+                              {file && fileIcon(file, false)}
+                              {name}
+                              {file && drafts[file.id]?.dirty ? ' *' : ''}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-7 text-muted-foreground"
+                              aria-label={'Close ' + name}
+                              onClick={() => void closeTab(key)}
+                            >
+                              <X />
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-9 shrink-0"
+                      title="Split editor"
+                      aria-label="Split editor"
+                      aria-pressed={!!second}
+                      disabled={!activeScript || scripts.length < 2}
+                      onClick={toggleSplit}
+                    >
+                      <Columns2 />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-9 shrink-0 xl:hidden"
+                      aria-label="Commands"
+                      onClick={() => {
+                        setQuickQuery('');
+                        setQuickMode('commands');
+                      }}
+                    >
+                      <Terminal />
+                    </Button>
+                  </div>
+                  <CardDescription className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs">
+                    <span className="truncate">
+                      {activeFile?.path || studioScript?.path || 'Open a file to start editing.'}
+                    </span>
+                    {activeTab && (
+                      <span>
+                        {activeFile?.kind === 'manifest' ? 'JSON' : activeFile?.kind === 'ui' ? 'UI' : 'Luau'}
+                      </span>
+                    )}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="min-h-0 flex-1 overflow-auto p-0">
+                  {activeFile && activeDraft ? (
+                    <div className={second ? 'grid h-full grid-rows-2 lg:grid-cols-2 lg:grid-rows-1' : 'h-full'}>
+                      <div className="min-h-0 min-w-0">
+                        <ModuleIdeEditor
+                          contrast={contrast}
+                          key={activeFile.id}
+                          jump={jump}
+                          value={activeDraft.value}
+                          path={activeFile.path}
+                          language={activeFile.kind === 'manifest' ? 'json' : 'luau'}
+                          projectPaths={project?.files.map((file) => file.path) || []}
+                          onChange={(value) =>
+                            setDrafts((current) => ({
+                              ...current,
+                              [activeFile.id]: {
+                                ...current[activeFile.id],
+                                value,
+                                dirty: value !== activeFile.sourceCode,
+                                status: value !== activeFile.sourceCode ? 'dirty' : 'saved',
+                              },
+                            }))
+                          }
+                          onSave={() => void saveProjectFile(activeFile.id)}
+                          onDiagnostics={(items) =>
+                            setDiagnostics((current) => ({ ...current, [activeFile.path]: items }))
+                          }
+                        />
+                      </div>
+                      {second && (
+                        <div className="flex min-h-0 min-w-0 flex-col border-l border-border">
+                          <div className="flex items-center gap-2 border-b border-border p-1">
+                            <Select
+                              aria-label="Second script"
+                              value={second.id}
+                              onValueChange={setSplitId}
+                              options={scripts
+                                .filter((f) => f.id !== activeProjectId)
+                                .map((f) => ({ label: f.path, value: f.id }))}
+                            />
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              aria-label="Close split"
+                              onClick={() => setSplitId('')}
+                            >
+                              <X className="size-4" />
+                            </Button>
+                          </div>
+                          <div className="min-h-0 flex-1">
+                            <ModuleIdeEditor
+                              contrast={contrast}
+                              key={second.id}
+                              secondary
+                              value={second.source}
+                              path={second.path}
+                              projectPaths={project.files.map((f) => f.path)}
+                              onChange={(value) =>
+                                setDrafts((old) => ({
+                                  ...old,
+                                  [second.id]: { ...old[second.id], value, dirty: true, status: 'dirty' },
+                                }))
+                              }
+                              onSave={() => void saveProjectFile(second.id)}
+                              onDiagnostics={(items) => setDiagnostics((old) => ({ ...old, [second.path]: items }))}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : activeFile?.kind === 'ui' ? (
+                    <>
+                      <UiTree value={activeFile.uiTree} />
+                      <pre className="text-xs">{JSON.stringify(activeFile.uiTree, null, 2)}</pre>
+                    </>
+                  ) : activeTab.startsWith('studio:') && studioScript ? (
+                    <div className="flex h-full flex-col">
                       <Button
-                        key={index}
                         type="button"
+                        variant="outline"
+                        disabled={!studioScript.dirty || studioScript.saving}
+                        onClick={() => void saveStudioScript()}
+                      >
+                        Save to Studio
+                      </Button>
+                      <div className="min-h-0 flex-1">
+                        <ModuleIdeEditor
+                          contrast={contrast}
+                          value={studioScript.source}
+                          path={`Studio/${studioScript.path}`}
+                          projectPaths={project?.files.map((file) => file.path) || []}
+                          onChange={(value) =>
+                            setStudioScript((current) =>
+                              current ? { ...current, source: value, dirty: true } : current,
+                            )
+                          }
+                          onSave={() => void saveStudioScript()}
+                          onDiagnostics={(items) =>
+                            setDiagnostics((current) => ({ ...current, [`Studio/${studioScript.path}`]: items }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="p-4 text-sm text-muted-foreground">
+                      Select a script or press Ctrl/⌘ + P to find a file.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+              {!compactLayout && diagnosticsVisible && (
+                <div
+                  onPointerDown={(e) => beginResize('bottom', e)}
+                  className="cursor-row-resize touch-none bg-border hover:bg-ring"
+                />
+              )}
+              <Card className="flex min-h-0 flex-col overflow-hidden rounded-none border-0 border-t shadow-none">
+                <CardHeader className="bg-muted/40 px-2 py-1">
+                  <CardTitle className="sr-only">Diagnostics</CardTitle>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(['problems', 'output', 'studio'] as const).map((tab) => (
+                      <Button
+                        key={tab}
+                        type="button"
+                        size="sm"
                         variant="ghost"
-                        className="h-auto w-full justify-start whitespace-normal break-all py-2 text-left"
+                        className={
+                          tab === bottomTab ? 'text-foreground underline underline-offset-8' : 'text-muted-foreground'
+                        }
+                        aria-pressed={tab === bottomTab}
                         onClick={() => {
-                          const file = project.files.find((item) => item.path === problem.file);
-                          if (file) openProjectFile(file);
+                          setBottomTab(tab);
+                          setDiagnosticsVisible(true);
                         }}
                       >
-                        <Status variant={problem.severity === 'error' ? 'error' : 'warning'}>{problem.severity}</Status>
-                        {problem.file} {problem.line} {problem.message}
+                        {tab === 'problems'
+                          ? 'Problems (' + allProblems.length + ')'
+                          : tab === 'output'
+                            ? 'Output'
+                            : 'Studio sync'}
                       </Button>
-                    ))
-                  ) : (
-                    <p className="flex items-center gap-2">
-                      <CircleCheck className="size-4" />
-                      No problems detected in open files.
-                    </p>
-                  )
-                ) : logs.some((item) => item.channel === bottomTab) ? (
-                  logs
-                    .filter((item) => item.channel === bottomTab)
-                    .map((item) => (
-                      <p key={item.id} className="break-all">
-                        {item.time} {item.message}
+                    ))}
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="ml-auto size-8"
+                      aria-expanded={diagnosticsVisible}
+                      aria-controls="diagnostic-content"
+                      aria-label="Diagnostics"
+                      onClick={() => setDiagnosticsVisible(!diagnosticsVisible)}
+                    >
+                      {diagnosticsVisible ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent
+                  id="diagnostic-content"
+                  hidden={!diagnosticsVisible}
+                  className="space-y-1 overflow-auto p-4 text-sm text-muted-foreground"
+                >
+                  {bottomTab === 'problems' ? (
+                    allProblems.length ? (
+                      allProblems.map((problem, index) => (
+                        <Button
+                          key={index}
+                          type="button"
+                          variant="ghost"
+                          className="h-auto w-full justify-start whitespace-normal break-all py-2 text-left"
+                          onClick={() => {
+                            const file = project.files.find((item) => item.path === problem.file);
+                            if (file) openProjectFile(file);
+                          }}
+                        >
+                          <Status variant={problem.severity === 'error' ? 'error' : 'warning'}>
+                            {problem.severity}
+                          </Status>
+                          {problem.file} {problem.line} {problem.message}
+                        </Button>
+                      ))
+                    ) : (
+                      <p className="flex items-center gap-2">
+                        <CircleCheck className="size-4" />
+                        No problems detected in open files.
                       </p>
-                    ))
-                ) : (
-                  'No events yet.'
-                )}
-              </CardContent>
-            </Card>
-          </section>
-        </main>
+                    )
+                  ) : logs.some((item) => item.channel === bottomTab) ? (
+                    logs
+                      .filter((item) => item.channel === bottomTab)
+                      .map((item) => (
+                        <p key={item.id} className="break-all">
+                          {item.time} {item.message}
+                        </p>
+                      ))
+                  ) : (
+                    'No events yet.'
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+          </main>
+          {tool && (
+            <ModuleTools
+              key={moduleId}
+              tool={tool}
+              contrast={contrast}
+              shortcut={shortcut}
+              setContrast={(value) => {
+                setContrast(value);
+                localStorage.setItem('rolink-ide-contrast', String(value));
+              }}
+              setShortcut={(value) => {
+                setShortcut(value);
+                localStorage.setItem('rolink-ide-shortcut', value);
+              }}
+              covers={project.module.coverImages?.length || 0}
+              issues={Object.values(diagnostics)
+                .flat()
+                .filter((item) => item.severity === 'error' && scripts.some((f) => f.path === item.file))}
+              select={setTool}
+              moduleId={moduleId}
+              name={moduleName}
+              version={project.module.version}
+              description={project.module.description}
+              manifest={project.project.manifest}
+              entry={entry}
+              files={scripts}
+              active={activeScript}
+              open={openScript}
+              apply={applyScripts}
+              checkpoint={checkpoint}
+              checkpoints={checkpoints}
+              validate={async () => {
+                if (!(await saveAll())) throw Error('Save failed. Check the editor for conflicts.');
+                const report = await api<PublishCheck>(`/api/dashboard/modules/ide/${moduleId}/validate`);
+                setServerProblems(report.problems);
+                return report;
+              }}
+            />
+          )}
+        </div>
       )}
       {actions && (
         <Dialog open onOpenChange={() => setActions(null)}>

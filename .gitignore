@@ -47,3 +47,4 @@ next-env.d.ts
 
 # Locally served editor assets generated at install
 /public/monaco/
+/public/luau/
