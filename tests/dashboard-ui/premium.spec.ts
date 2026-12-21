@@ -181,6 +181,21 @@ test('IDE loads Luau, toggles theme, and saves compressed covers without changin
   const writes = await mock(page);
   await page.goto('/dashboard/modules/ide?module=sample');
   await expect(page.locator('.monaco-editor').first()).toBeVisible({ timeout: 30000 });
+  const files = page.getByRole('button', { name: 'Project files', exact: true });
+  const diagnostics = page.getByRole('button', { name: 'Diagnostics', exact: true });
+  await files.click();
+  await expect(page.getByLabel('Search files')).toBeHidden();
+  await diagnostics.press('Enter');
+  await expect(diagnostics).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('No problems detected in open files.')).toBeHidden();
+  await expect(page.locator('.monaco-editor').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Output', exact: true }).click();
+  await expect(diagnostics).toHaveAttribute('aria-expanded', 'true');
+  await files.click();
+  await expect(page.getByLabel('Search files')).toBeVisible();
+  await page.getByRole('button', { name: 'Commands', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Run a command' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await themes(page);
   await page.getByRole('button', { name: 'Module info' }).click();
   const dialog = page.getByRole('dialog');
@@ -211,16 +226,24 @@ test('IDE loads Luau, toggles theme, and saves compressed covers without changin
 test('creator library opens IDE projects and submits a dispute only after confirmation', async ({ page }) => {
   await mock(page);
   const messages: string[] = [];
-  await page.route('**/api/dashboard/creator/modules', route => route.fulfill({
-    json: { modules: [{ ...addon, slug: 'tools', status: 'REJECTED', moderationNote: 'Please clarify usage.' }] },
-  }));
-  await page.route('**/api/dashboard/creator/modules/sample/disputes', route => {
+  await page.route('**/api/dashboard/creator/modules', (route) =>
+    route.fulfill({
+      json: { modules: [{ ...addon, slug: 'tools', status: 'REJECTED', moderationNote: 'Please clarify usage.' }] },
+    }),
+  );
+  await page.route('**/api/dashboard/creator/modules/sample/disputes', (route) => {
     messages.push(route.request().postDataJSON().reason);
     return route.fulfill({ status: 201, json: {} });
   });
   await page.goto('/dashboard/creator/modules');
-  await expect(page.getByRole('link', { name: 'New IDE project' })).toHaveAttribute('href', '/dashboard/modules/ide?new=1');
-  await expect(page.getByRole('link', { name: 'Open Tools in Module IDE' })).toHaveAttribute('href', '/dashboard/modules/ide?module=sample');
+  await expect(page.getByRole('link', { name: 'New IDE project' })).toHaveAttribute(
+    'href',
+    '/dashboard/modules/ide?new=1',
+  );
+  await expect(page.getByRole('link', { name: 'Open Tools in Module IDE' })).toHaveAttribute(
+    'href',
+    '/dashboard/modules/ide?module=sample',
+  );
   const dispute = page.getByRole('button', { name: 'Dispute decision' });
   await dispute.click();
   const submit = page.getByRole('button', { name: 'Submit dispute' });
@@ -234,4 +257,83 @@ test('creator library opens IDE projects and submits a dispute only after confir
   await submit.click();
   await expect(page.getByText('Dispute submitted for review.')).toBeVisible();
   expect(messages).toEqual([message]);
+});
+
+test('Module tools run local Luau, apply configuration and restore a checkpoint', async ({ page, context }) => {
+  const secret = process.env.PLAYWRIGHT_IDE_SECRET;
+  test.skip(!secret, 'Requires matching local auth secrets.');
+  const token = await encode({
+    secret: secret!,
+    token: { sub: id, name: 'Developer', accessTokenExpires: Date.now() + 3600000 },
+  });
+  await context.addCookies([{ name: 'next-auth.session-token', value: token, url: 'http://127.0.0.1:3100' }]);
+  await mock(page);
+  const source = 'game.Players.PlayerAdded:Connect(function(player) assert(player.UserId > 0) print(player.Name) end)';
+  const saved: string[] = [];
+  await page.route('**/ide/sample', (route) =>
+    route.fulfill({
+      json: {
+        module: addon,
+        project: { revision: 1, manifest: { entrypoints: { server: 'Main.server' } } },
+        files: [
+          {
+            id: 'main',
+            path: 'Main.server',
+            name: 'Main.server',
+            kind: 'server_script',
+            sourceCode: source,
+            revision: 1,
+          },
+          {
+            id: 'other',
+            path: 'Other.module',
+            name: 'Other.module',
+            kind: 'shared_module',
+            sourceCode: 'return {}',
+            revision: 1,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/ide/sample/files', (route) => {
+    saved.push(route.request().postDataJSON().sourceCode);
+    return route.fulfill({ json: { file: { revision: saved.length + 1 }, projectRevision: saved.length + 1 } });
+  });
+  await page.goto('/dashboard/modules/ide?module=sample');
+  await expect(page.locator('.monaco-editor').first()).toBeVisible({ timeout: 30000 });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const dialog = page.getByRole('dialog');
+  const select = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await button('Split editor').click();
+  await expect(page.getByLabel('Second script', { exact: true })).toBeVisible();
+  await button('Close split').click();
+  await button('Test').click();
+  await select('Run test');
+  await expect(dialog.getByText('Passed', { exact: true })).toBeVisible({ timeout: 8000 });
+  await expect(dialog.locator('pre')).toContainText('Builder123');
+  expect(saved).toHaveLength(0);
+  await select('Configuration');
+  await select('Add field');
+  await dialog.getByLabel('Key', { exact: true }).fill('coins');
+  await dialog.getByLabel('Default value').fill('250');
+  await select('Apply to script');
+  await expect.poll(() => saved.length).toBe(1);
+  expect(saved[0]).toContain('Default = 250');
+  expect(saved[0].endsWith(source)).toBeTruthy();
+  await button('Version history').click();
+  await select('Restore script');
+  expect(saved).toHaveLength(1);
+  await select('Confirm restore and autosave');
+  await expect.poll(() => saved[1]).toBe(source);
+  await button('Find in project').click();
+  await dialog.getByLabel('Find text').fill('UserId > 0');
+  await dialog.getByLabel('Replacement').fill('UserId < 0');
+  await select('Review');
+  await select('Replace all in 1 scripts');
+  await expect.poll(() => saved[2]).toContain('UserId < 0');
+  await button('Test').click();
+  await select('Run test');
+  await expect(dialog.getByText('Failed', { exact: true })).toBeVisible({ timeout: 8000 });
+  await expect(dialog.locator('pre')).toContainText('assertion failed');
 });
