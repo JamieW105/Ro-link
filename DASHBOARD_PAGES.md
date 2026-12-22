@@ -41,6 +41,12 @@ Use up to 20 declarations per module and 1–10 columns per declaration. Optiona
 
 The product page lists the developer's widget titles and descriptions. The editor only offers definitions from published modules installed and enabled on that server. Removing, disabling or unpublishing the module hides its widgets. Restore the module or remove unavailable references before republishing the workspace.
 
+## Discord sign-in
+
+Set `NEXTAUTH_URL` to the main site origin and register that origin followed by `/api/auth/callback/discord` in Discord. Use the exact hostname, including `www` if configured. The dashboard sign-in button opens the main site, which starts Discord automatically. Discord returns to the main site, where NextAuth creates a secure session shared with the dashboard subdomain and redirects to the original page. Keep the OAuth client secret server-side.
+
+For example, `club.rolink.cloud` can use `https://www.rolink.cloud/api/auth/callback/discord` and the shared `.rolink.cloud` session cookie. The Vercel testing site uses its own `.rolink.site` session and requires a separate registered callback for its main host.
+
 ## Community domains
 
 Attach the hostname and TLS certificate at the hosting provider. In Settings → Dashboard, enter the hostname and publish the displayed TXT record. Verification requires a DNS lookup. The external root redirects to the configured Ro-Link subdomain for authentication and the workspace. Session cookies remain on Ro-Link domains. The domain tool does not provision hosting or TLS certificates.

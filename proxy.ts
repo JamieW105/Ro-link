@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import { buildDashboardHostname, getRolinkRootDomains, resolveDashboardSubdomainFromHostnameCandidates } from '@/lib/customDashboardDomains';
+import { buildDashboardHostname, getRolinkRootDomains, isCustomDashboardCallback, resolveDashboardSubdomainFromHostnameCandidates } from '@/lib/customDashboardDomains';
 import { consumeRateLimit, rateLimitHeaders, type RateLimitRule, type RateLimitResult } from '@/lib/rateLimit';
 import { getRequestClientIp } from '@/lib/requestClientIp';
 import { SITE_TESTING_DOMAIN } from '@/lib/siteTestingDomain';
@@ -340,9 +340,10 @@ async function enforceSiteTestingAccess(req: NextRequest) {
     const discordUserId = String(token?.sub || '').trim();
     if (!discordUserId) {
         const url = req.nextUrl.clone();
-        url.pathname = '/auth/signin';
+        const callback = getExternalRequestUrl(req);
+        url.pathname = isCustomDashboardCallback(callback) ? '/api/auth/custom-dashboard' : '/auth/signin';
         url.search = '';
-        url.searchParams.set('callbackUrl', getExternalRequestUrl(req));
+        url.searchParams.set('callbackUrl', callback);
         return applySecurityHeaders(NextResponse.redirect(url), req);
     }
 

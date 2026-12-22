@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAllowedDashboardUrl } from '@/lib/customDashboardDomains';
+import { isAllowedDashboardUrl, isDashboardSignInTarget } from '@/lib/customDashboardDomains';
 import { getCanonicalAuthOrigin } from '@/lib/authOrigin';
 
 export async function GET(req: Request) {
@@ -13,5 +13,6 @@ export async function GET(req: Request) {
     const signInUrl = new URL('/auth/signin', getCanonicalAuthOrigin(callbackUrl) || url.origin);
     signInUrl.searchParams.set('callbackUrl', callbackUrl);
 
-    return NextResponse.redirect(signInUrl);
+    if (isDashboardSignInTarget(callbackUrl)) signInUrl.searchParams.set('provider', 'discord');
+    return NextResponse.redirect(signInUrl, { headers: { 'Cache-Control': 'no-store' } });
 }

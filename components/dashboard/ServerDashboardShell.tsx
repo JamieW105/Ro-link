@@ -25,7 +25,7 @@ import {
     type CustomDashboardMetadata,
     type CustomDashboardTheme,
 } from "@/lib/customDashboardSettings";
-import { signIn, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 import { PermissionsProvider } from "@/context/PermissionsContext";
 
 interface DashboardPermissions {
@@ -383,8 +383,8 @@ export default function ServerLayout({ children }: { children: React.ReactNode }
                     </CardDescription>
                 </CardHeader>
                 {(signedOut || expired || unavailable) && <CardContent>
-                    <Button type="button" onClick={() => signedOut ? signInFromCustomDashboard() : expired
-                        ? signIn('discord', { callbackUrl: window.location.href }) : window.location.reload()}>
+                    <Button type="button" onClick={() => signedOut || expired
+                        ? signInFromCustomDashboard() : window.location.reload()}>
                         {unavailable ? 'Try again' : 'Sign in with Discord'}
                     </Button>
                 </CardContent>}

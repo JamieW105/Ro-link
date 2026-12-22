@@ -2,11 +2,11 @@ import NextAuth from "next-auth"
 import type { AuthOptions, Session } from "next-auth"
 import DiscordProvider from "next-auth/providers/discord"
 import { type NextRequest, NextResponse } from "next/server"
-import { getSharedDashboardCookieDomain, isAllowedDashboardUrl } from "@/lib/customDashboardDomains"
+import { getPrimaryRolinkRootDomain, getSharedDashboardCookieDomain, isAllowedDashboardUrl } from "@/lib/customDashboardDomains"
 import { DGSU_BAN_AUTH_ERROR } from "@/lib/dgsuBanConstants"
 import { findDgsuBanForDiscordLogin, findDgsuBanForUser } from "@/lib/dgsuBans"
 import { getDiscordOAuthConfig, isDiscordOAuthConfigured } from "@/lib/discordOAuthConfig"
-import { isSiteTestingAuthHost, SITE_TESTING_DOMAIN } from "@/lib/siteTestingDomain"
+import { SITE_TESTING_DOMAIN } from "@/lib/siteTestingDomain"
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin"
 
 type TokenShape = {
@@ -219,7 +219,7 @@ export const authOptions: AuthOptions = {
         },
         async redirect({ url, baseUrl }: { url: string; baseUrl: string }) {
             if (url.startsWith('/')) return `${baseUrl}${url}`
-            if (url.startsWith(baseUrl)) return url
+            if (url === baseUrl || url.startsWith(baseUrl + "/")) return url
             if (isAllowedDashboardUrl(url)) return url
             return baseUrl
         }
@@ -230,6 +230,13 @@ export const authOptions: AuthOptions = {
 }
 
 const nextAuthHandler = NextAuth(authOptions)
+// Without NEXTAUTH_URL, Vercel can infer a deployment hostname unrelated
+// to the domain the visitor is using. Scope sessions to the actual site.
+const primaryRoot = getPrimaryRolinkRootDomain()
+const primaryAuthHandler = NextAuth({
+    ...authOptions,
+    cookies: sessionCookieOptions(`.${primaryRoot}`),
+})
 const testingAuthHandler = NextAuth({
     ...authOptions,
     cookies: sessionCookieOptions(`.${SITE_TESTING_DOMAIN}`),
@@ -247,9 +254,14 @@ async function handler(request: NextRequest, context: { params: Promise<{ nextau
         return NextResponse.redirect(destination, 303)
     }
 
-    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.hostname
-    if (process.env.VERCEL === "1" && isSiteTestingAuthHost(host.toLowerCase())) {
+    const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.hostname)
+        .split(",")[0].trim().toLowerCase().split(":")[0]
+    if (process.env.VERCEL === "1" && (host === SITE_TESTING_DOMAIN || host.endsWith("." + SITE_TESTING_DOMAIN))) {
         return testingAuthHandler(request, context)
+    }
+    if (!process.env.NEXTAUTH_COOKIE_DOMAIN?.trim() && primaryRoot.includes(".")
+        && (host === primaryRoot || host.endsWith("." + primaryRoot))) {
+        return primaryAuthHandler(request, context)
     }
     return nextAuthHandler(request, context)
 }

@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import SignInClient from '@/components/auth/SignInClient';
-import { isAllowedDashboardUrl } from '@/lib/customDashboardDomains';
+import { isAllowedDashboardUrl, isDashboardSignInTarget } from '@/lib/customDashboardDomains';
 import { DGSU_BAN_AUTH_ERROR } from '@/lib/dgsuBanConstants';
 import { getCanonicalAuthOrigin } from '@/lib/authOrigin';
 import { isDiscordOAuthConfigured } from '@/lib/discordOAuthConfig';
@@ -12,6 +12,7 @@ type SignInPageProps = {
     searchParams: Promise<{
         callbackUrl?: string | string[];
         error?: string | string[];
+        provider?: string | string[];
     }>;
 };
 
@@ -20,7 +21,7 @@ function firstSearchParam(value: string | string[] | undefined) {
 }
 
 function getSafeCallbackUrl(value: string | undefined) {
-    if (value?.startsWith('/') && !value.startsWith('//')) {
+    if (value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\')) {
         return value;
     }
 
@@ -35,6 +36,7 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
     const params = await searchParams;
     const callbackUrl = getSafeCallbackUrl(firstSearchParam(params.callbackUrl));
     const error = firstSearchParam(params.error);
+    const autoDiscord = firstSearchParam(params.provider) === 'discord' && isDashboardSignInTarget(callbackUrl);
     const session = await getServerSession(authOptions);
     const rememberedDiscordUserId = String(session?.user?.id || '').trim();
 
@@ -44,13 +46,14 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
         redirect('/report#appeal');
     }
 
-    if (rememberedDiscordUserId && !session?.error) {
+    if (!autoDiscord && rememberedDiscordUserId && !session?.error) {
         redirect(callbackUrl);
     }
 
     return <SignInClient
         callbackUrl={callbackUrl}
-        error={error || session?.error}
+        autoDiscord={autoDiscord}
+        error={error || (autoDiscord ? undefined : session?.error)}
         authOrigin={getCanonicalAuthOrigin(callbackUrl)}
         allowRootAlias={process.env.VERCEL === '1'}
         discordConfigured={isDiscordOAuthConfigured()}

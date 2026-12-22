@@ -60,7 +60,8 @@ export function buildDashboardHostname(subdomain: string, rootDomain = getPrimar
 export function isAllowedDashboardUrl(input: unknown) {
     try {
         const url = new URL(String(input || ''));
-        if (!['http:', 'https:'].includes(url.protocol)) return false;
+        if (url.username || url.password || !['http:', 'https:'].includes(url.protocol)) return false;
+        if (url.protocol === 'http:' && url.hostname !== 'localhost' && !url.hostname.endsWith('.localhost') && url.hostname !== '127.0.0.1') return false;
 
         const hostname = url.hostname.toLowerCase();
         return getRolinkRootDomains().some((rootDomain) => (
@@ -69,6 +70,20 @@ export function isAllowedDashboardUrl(input: unknown) {
     } catch {
         return false;
     }
+}
+
+export function isCustomDashboardCallback(input: string) {
+    if (!isAllowedDashboardUrl(input)) return false;
+    const url = new URL(input);
+    const subdomain = resolveDashboardSubdomainFromHostname(url.hostname);
+    return Boolean(subdomain && !validateDashboardSubdomain(subdomain).error
+        && !/^\/(?:api|auth)(?:\/|$)/i.test(url.pathname));
+}
+
+// The dashboard shell also handles expired sessions on the main domain.
+export function isDashboardSignInTarget(input: string) {
+    if (!isAllowedDashboardUrl(input)) return false;
+    return isCustomDashboardCallback(input) || /^\/dashboard\/\d+(?:\/|$)/.test(new URL(input).pathname);
 }
 
 function isIpAddress(hostname: string) {
@@ -95,9 +110,9 @@ export function getSharedDashboardCookieDomain() {
 
     const rootDomains = getRolinkRootDomains();
     const authHostCandidates = [
+        readHostname(process.env.NEXTAUTH_URL),
         readHostname(process.env.NEXT_PUBLIC_AUTH_BASE_URL),
         readHostname(process.env.NEXT_PUBLIC_CANONICAL_AUTH_URL),
-        readHostname(process.env.NEXTAUTH_URL),
         readHostname(process.env.NEXT_PUBLIC_BASE_URL),
         readHostname(process.env.VERCEL_PROJECT_PRODUCTION_URL),
         readHostname(process.env.VERCEL_URL),

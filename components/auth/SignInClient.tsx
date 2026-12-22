@@ -3,7 +3,7 @@ import { Status } from '@/components/ui/status';
 
 import { Card } from "@/components/ui/card";
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { signIn } from 'next-auth/react';
 
 import { DGSU_BAN_AUTH_ERROR, DGSU_BAN_ERROR_MESSAGE } from '@/lib/dgsuBanConstants';
@@ -17,15 +17,18 @@ type SignInClientProps = {
     authOrigin?: string;
     allowRootAlias?: boolean;
     discordConfigured?: boolean;
+    autoDiscord?: boolean;
 };
 
-export default function SignInClient({ callbackUrl, error, authOrigin, allowRootAlias, discordConfigured = true }: SignInClientProps) {
+export default function SignInClient({ callbackUrl, error, authOrigin, allowRootAlias, autoDiscord = false, discordConfigured = true }: SignInClientProps) {
     const errorMessage = !discordConfigured || error === 'Configuration'
         ? 'Discord sign in is temporarily unavailable. Please contact the site administrator.'
         : error === DGSU_BAN_AUTH_ERROR
         ? DGSU_BAN_ERROR_MESSAGE
         : 'Discord sign in could not be completed. Please try again.';
-    const [isSigningIn, setIsSigningIn] = useState(false);
+    const automatic = autoDiscord && discordConfigured && !error;
+    const started = useRef(false);
+    const [isSigningIn, setIsSigningIn] = useState(automatic);
     const [hasRequestError, setHasRequestError] = useState(false);
     const [destination, setDestination] = useState('Ro-Link');
 
@@ -38,18 +41,9 @@ export default function SignInClient({ callbackUrl, error, authOrigin, allowRoot
         }
     }, [callbackUrl]);
 
-    useEffect(() => {
-        const nextUrl = getCanonicalSignInUrl(window.location.origin, authOrigin, callbackUrl, error, allowRootAlias);
-        if (nextUrl) window.location.replace(nextUrl);
-    }, [callbackUrl, error, authOrigin, allowRootAlias]);
-
-    async function handleDiscordSignIn() {
-        if (!discordConfigured) return;
-        const nextUrl = getCanonicalSignInUrl(window.location.origin, authOrigin, callbackUrl, error, allowRootAlias);
-        if (nextUrl) {
-            window.location.replace(nextUrl);
-            return;
-        }
+    const handleDiscordSignIn = useCallback(async () => {
+        if (!discordConfigured || started.current) return;
+        started.current = true;
         setIsSigningIn(true);
         setHasRequestError(false);
         try {
@@ -57,9 +51,21 @@ export default function SignInClient({ callbackUrl, error, authOrigin, allowRoot
         } catch {
             setHasRequestError(true);
         } finally {
+            started.current = false;
             setIsSigningIn(false);
         }
-    }
+    }, [callbackUrl, discordConfigured]);
+
+    useEffect(() => {
+        const nextUrl = getCanonicalSignInUrl(window.location.origin, authOrigin, callbackUrl, error, allowRootAlias);
+        if (nextUrl) {
+            const destination = new URL(nextUrl);
+            if (autoDiscord) destination.searchParams.set('provider', 'discord');
+            window.location.replace(destination.href);
+        } else if (automatic) {
+            void handleDiscordSignIn();
+        }
+    }, [callbackUrl, error, authOrigin, allowRootAlias, automatic, autoDiscord, handleDiscordSignIn]);
 
     return (
         <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-6 py-12 text-foreground">

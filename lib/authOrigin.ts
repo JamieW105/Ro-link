@@ -1,6 +1,18 @@
-import { getRolinkRootDomains } from './customDashboardDomains';
+import { SITE_TESTING_DOMAIN, isSiteTestingAuthHost } from './siteTestingDomain';
+import { getRolinkRootDomains, isCustomDashboardCallback } from './customDashboardDomains';
 
 export function getCanonicalAuthOrigin(callbackUrl?: string) {
+    const origin = resolveAuthOrigin(callbackUrl);
+    // The testing site has a separate session cookie and Discord callback.
+    if (process.env.VERCEL === '1' && callbackUrl && isCustomDashboardCallback(callbackUrl)
+        && new URL(callbackUrl).hostname.endsWith('.' + SITE_TESTING_DOMAIN)) {
+        return origin && isSiteTestingAuthHost(new URL(origin).hostname)
+            ? origin : 'https://' + SITE_TESTING_DOMAIN;
+    }
+    return origin;
+}
+
+function resolveAuthOrigin(callbackUrl?: string) {
     // Use the same origin as NextAuth/Discord's registered callback. Inferring
     // an apex from the destination can disagree with a configured www host.
     const configured = process.env.NEXTAUTH_URL?.trim()

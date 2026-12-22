@@ -135,3 +135,79 @@ test('Vercel sign-in stays on the testing site for testing-site destinations', (
     assert.equal(new URL(getCanonicalSignInUrl('https://rolink.site', authOrigin, 'https://rolink.cloud/', undefined, true)!).origin, authOrigin);
     assert.equal(new URL(getCanonicalSignInUrl('https://rolink.site', authOrigin, '/', undefined, false)!).origin, authOrigin);
 });
+
+test('dashboard handoff starts Discord on the matching root and preserves a deep link', async () => {
+    await withEnv({ VERCEL: '1', NEXTAUTH_URL: 'https://www.rolink.cloud' }, async () => {
+        for (const [host, root] of [['club.rolink.cloud', 'www.rolink.cloud'], ['club.rolink.site', 'rolink.site']]) {
+            const callback = `https://${host}/dashboard/123/pages/shifts?mode=all&day=1#quota`;
+            const response = await dashboardSignIn(new Request(
+                `https://${host}/api/auth/custom-dashboard?callbackUrl=${encodeURIComponent(callback)}`,
+            ));
+            const url = new URL(response.headers.get('Location')!);
+            assert.equal(url.origin, 'https://' + root);
+            assert.equal(url.searchParams.get('provider'), 'discord');
+            assert.equal(url.searchParams.get('callbackUrl'), callback);
+            assert.equal(response.headers.get('cache-control'), 'no-store');
+        }
+    });
+});
+
+test('dashboard handoff rejects insecure or disguised destinations and skips automatic auth for main pages', async () => {
+    const handoff = (target: string) => dashboardSignIn(new Request(
+        'https://club.rolink.cloud/api/auth/custom-dashboard?callbackUrl=' + encodeURIComponent(target),
+    ));
+    for (const url of ['http://club.rolink.cloud/', 'https://user@club.rolink.cloud/', 'https://club.rolink.cloud.example.org/']) {
+        assert.equal((await handoff(url)).status, 400);
+    }
+    const response = await handoff('https://www.rolink.cloud/dashboard');
+    assert.equal(new URL(response.headers.get('Location')!).searchParams.has('provider'), false);
+});
+
+test('Discord callback sets a shared session and returns to the original staff page', async () => {
+    await withEnv({
+        NEXTAUTH_URL: 'https://www.rolink.cloud',
+        NEXTAUTH_COOKIE_DOMAIN: undefined,
+        NEXT_PUBLIC_AUTH_BASE_URL: 'https://rolink.site',
+        VERCEL: undefined,
+        AUTH_TRUST_HOST: undefined,
+        DISCORD_OAUTH_CLIENT_ID: 'dashboard-test',
+        DISCORD_OAUTH_CLIENT_SECRET: 'local-only',
+    }, async () => {
+        const { authOptions } = await import('../app/api/auth/[...nextauth]/route');
+        const { dirname, join } = await import('node:path');
+        const { AuthHandler } = require(join(dirname(require.resolve('next-auth')), 'core/index.js'));
+        const target = 'https://club.rolink.cloud/dashboard/123/pages/shifts?tab=active#quota';
+        const options = {
+            ...authOptions,
+            secret: 'isolated-session-test',
+            providers: authOptions.providers.map(provider => ({
+                ...provider,
+                token: { request: async () => ({ tokens: { access_token: 'test', expires_in: 3600 } }) },
+                userinfo: { request: async () => ({ id: '123', username: 'Test', avatar: null, discriminator: '0' }) },
+            })),
+            // Keep session issuance local and independent of live ban lookups.
+            callbacks: { redirect: authOptions.callbacks?.redirect },
+        };
+        const cookies: Record<string, string> = {};
+        async function call(action: string, body?: object, query = {}) {
+            const response = await AuthHandler({ options, req: {
+                action, method: body ? 'POST' : 'GET', cookies, body, query,
+                headers: { host: 'www.rolink.cloud' }, providerId: 'discord',
+            } });
+            for (const cookie of response.cookies || []) cookies[cookie.name] = cookie.value;
+            return response;
+        }
+        const csrf = await call('csrf');
+        const start = await call('signin', { csrfToken: csrf.body.csrfToken, callbackUrl: target });
+        const consent = new URL(start.redirect);
+        assert.equal(consent.searchParams.get('redirect_uri'), 'https://www.rolink.cloud/api/auth/callback/discord');
+        const finish = await call('callback', undefined, { state: consent.searchParams.get('state'), code: 'test' });
+        assert.equal(finish.redirect, target);
+        const session = finish.cookies.find((cookie: { name: string }) => cookie.name === '__Secure-next-auth.session-token');
+        assert.equal(session.options.domain, '.rolink.cloud');
+        assert.equal(session.options.httpOnly, true);
+        assert.equal(session.options.secure, true);
+        assert.equal(session.options.sameSite, 'lax');
+        assert.equal((await call('session')).body.user.name, 'Test');
+    });
+});
