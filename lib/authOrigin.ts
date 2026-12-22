@@ -1,13 +1,21 @@
 import { SITE_TESTING_DOMAIN, isSiteTestingAuthHost } from './siteTestingDomain';
-import { getRolinkRootDomains, isCustomDashboardCallback } from './customDashboardDomains';
+import { getRolinkRootDomains, isCustomDashboardCallback, isDashboardSignInTarget } from './customDashboardDomains';
 
 export function getCanonicalAuthOrigin(callbackUrl?: string) {
     const origin = resolveAuthOrigin(callbackUrl);
-    // The testing site has a separate session cookie and Discord callback.
-    if (process.env.VERCEL === '1' && callbackUrl && isCustomDashboardCallback(callbackUrl)
-        && new URL(callbackUrl).hostname.endsWith('.' + SITE_TESTING_DOMAIN)) {
-        return origin && isSiteTestingAuthHost(new URL(origin).hostname)
-            ? origin : 'https://' + SITE_TESTING_DOMAIN;
+    if (callbackUrl && isCustomDashboardCallback(callbackUrl)) {
+        const hostname = new URL(callbackUrl).hostname;
+        // OAuth state and the session must stay on the same parent site.
+        if (hostname.endsWith('.' + SITE_TESTING_DOMAIN)) {
+            return origin && isSiteTestingAuthHost(new URL(origin).hostname)
+                ? origin : 'https://' + SITE_TESTING_DOMAIN;
+        }
+        const root = hostname.slice(hostname.indexOf('.') + 1);
+        const configuredHost = origin && new URL(origin).hostname;
+        if (configuredHost === root || configuredHost === 'www.' + root) return origin;
+        if (configuredHost !== 'localhost' && configuredHost !== '127.0.0.1') {
+            return 'https://' + (root === 'rolink.cloud' ? 'www.' : '') + root;
+        }
     }
     return origin;
 }
@@ -39,4 +47,11 @@ function resolveAuthOrigin(callbackUrl?: string) {
     } catch {
         return undefined;
     }
+}
+
+export function dashboardSignInUrl(callbackUrl: string, fallbackOrigin: string) {
+    const url = new URL('/auth/signin', getCanonicalAuthOrigin(callbackUrl) || fallbackOrigin);
+    url.searchParams.set('callbackUrl', callbackUrl);
+    if (isDashboardSignInTarget(callbackUrl)) url.searchParams.set('provider', 'discord');
+    return url;
 }

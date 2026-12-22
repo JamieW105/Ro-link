@@ -2,7 +2,8 @@ import NextAuth from "next-auth"
 import type { AuthOptions, Session } from "next-auth"
 import DiscordProvider from "next-auth/providers/discord"
 import { type NextRequest, NextResponse } from "next/server"
-import { getPrimaryRolinkRootDomain, getSharedDashboardCookieDomain, isAllowedDashboardUrl } from "@/lib/customDashboardDomains"
+import { dashboardSignInUrl } from "@/lib/authOrigin"
+import { isCustomDashboardCallback, getPrimaryRolinkRootDomain, getSharedDashboardCookieDomain, isAllowedDashboardUrl } from "@/lib/customDashboardDomains"
 import { DGSU_BAN_AUTH_ERROR } from "@/lib/dgsuBanConstants"
 import { findDgsuBanForDiscordLogin, findDgsuBanForUser } from "@/lib/dgsuBans"
 import { getDiscordOAuthConfig, isDiscordOAuthConfigured } from "@/lib/discordOAuthConfig"
@@ -244,6 +245,37 @@ const testingAuthHandler = NextAuth({
 
 async function handler(request: NextRequest, context: { params: Promise<{ nextauth: string[] }> }) {
     const { nextauth } = await context.params
+    const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.hostname)
+        .split(",")[0].trim().toLowerCase().split(":")[0]
+    // NextAuth v4 on Vercel builds redirect_uri from the incoming host.
+    // Even a direct signIn("discord") must start a fresh flow on the main
+    // site so its host-only state and CSRF cookies reach the callback.
+    const dashboard = `https://${host}/`
+    if (isCustomDashboardCallback(dashboard)) {
+        const destination = dashboardSignInUrl(dashboard, dashboard)
+        const headers = { "Cache-Control": "no-store" }
+        if (nextauth[0] === "providers") {
+            return NextResponse.json({
+                discord: {
+                    id: "discord", name: "Discord", type: "oauth",
+                    signinUrl: destination.origin + "/api/auth/signin/discord",
+                    callbackUrl: destination.origin + "/api/auth/callback/discord",
+                },
+            }, { headers })
+        }
+        if (nextauth[0] === "signin") {
+            const form = request.method === "POST" ? await request.formData().catch(() => null) : null
+            const value = form?.get("callbackUrl") || request.nextUrl.searchParams.get("callbackUrl")
+            if (typeof value === "string") {
+                const target = URL.parse(value, dashboard)
+                if (target && target.origin === new URL(dashboard).origin && isCustomDashboardCallback(target.href)) {
+                    destination.searchParams.set("callbackUrl", target.href)
+                }
+            }
+            if (form?.get("json") === "true") return NextResponse.json({ url: destination.href }, { headers })
+            return NextResponse.redirect(destination, { status: 303, headers })
+        }
+    }
     if (nextauth[0] === "signin" && nextauth[1] === "discord" && !isDiscordOAuthConfigured()) {
         console.warn("[AUTH] Configure DISCORD_OAUTH_CLIENT_ID and DISCORD_OAUTH_CLIENT_SECRET (or DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET) in .env.local, then restart the server.")
         const destination = new URL("/auth/signin?error=Configuration", request.url)
@@ -254,9 +286,7 @@ async function handler(request: NextRequest, context: { params: Promise<{ nextau
         return NextResponse.redirect(destination, 303)
     }
 
-    const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.hostname)
-        .split(",")[0].trim().toLowerCase().split(":")[0]
-    if (process.env.VERCEL === "1" && (host === SITE_TESTING_DOMAIN || host.endsWith("." + SITE_TESTING_DOMAIN))) {
+    if (host === SITE_TESTING_DOMAIN || host.endsWith("." + SITE_TESTING_DOMAIN)) {
         return testingAuthHandler(request, context)
     }
     if (!process.env.NEXTAUTH_COOKIE_DOMAIN?.trim() && primaryRoot.includes(".")

@@ -211,3 +211,30 @@ test('Discord callback sets a shared session and returns to the original staff p
         assert.equal((await call('session')).body.user.name, 'Test');
     });
 });
+
+test('direct NextAuth calls on dashboard hosts hand off before Discord state is issued', async () => {
+    await withEnv({ VERCEL: '1', NEXTAUTH_URL: 'https://www.rolink.cloud' }, async () => {
+        const { POST, GET } = await import('../app/api/auth/[...nextauth]/route');
+        for (const [host, root] of [['test.rolink.site', 'rolink.site'], ['club.rolink.site', 'rolink.site'], ['staff.rolink.cloud', 'www.rolink.cloud']]) {
+            const headers = { 'x-forwarded-host': host };
+            const context = (nextauth: string[]) => ({ params: Promise.resolve({ nextauth }) });
+            const main = 'https://' + root;
+            const providers = await GET(new NextRequest('https://internal/api/auth/providers', { headers }), context(['providers']));
+            assert.equal((await providers.json()).discord.callbackUrl, main + '/api/auth/callback/discord');
+            for (const callbackUrl of ['/dashboard', '/pages/duty?day=1#staff', 'https://other.example/', '/api/auth/signin/discord']) {
+                const result = await POST(new NextRequest('https://internal/api/auth/signin/discord', {
+                    method: 'POST', headers, body: new URLSearchParams({ callbackUrl, json: 'true' }),
+                }), context(['signin', 'discord']));
+                assert.equal(result.headers.get('set-cookie'), null);
+                const url = new URL((await result.json()).url);
+                assert.equal(url.origin + url.pathname, main + '/auth/signin');
+                assert.equal(url.searchParams.get('provider'), 'discord');
+                const expected = callbackUrl.startsWith('/dashboard') || callbackUrl.startsWith('/pages') ? callbackUrl : '/';
+                assert.equal(url.searchParams.get('callbackUrl'), 'https://' + host + expected);
+            }
+            const redirect = await GET(new NextRequest('https://internal/api/auth/signin', { headers }), context(['signin']));
+            assert.equal(redirect.status, 303);
+            assert.equal(new URL(redirect.headers.get('location')!).origin, main);
+        }
+    });
+});
