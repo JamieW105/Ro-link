@@ -2,6 +2,10 @@ import { z } from 'zod';
 import type { DashboardPermissions } from './gameAdmin';
 
 export const labels = {
+  faq: 'FAQ',
+  snippet: 'Copyable text',
+  goal: 'Goal progress',
+  clock: 'Team clock',
   text: 'Rich text',
   section: 'Section',
   divider: 'Divider',

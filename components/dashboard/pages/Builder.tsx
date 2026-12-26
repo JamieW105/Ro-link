@@ -82,9 +82,53 @@ const templates: Record<string, Kind[]> = {
   Moderation: ['lookup', 'reports', 'notes', 'moderation'],
   'Staff handbook': ['section', 'text', 'links', 'checklist'],
 };
+const catalog = {
+  text: ['Content', 'Write instructions with headings and links'],
+  section: ['Content', 'Group widgets under a heading'],
+  divider: ['Content', 'Separate rows with a line'],
+  announcement: ['Content', 'Share a message members can acknowledge'],
+  image: ['Content', 'Display an image from a secure URL'],
+  links: ['Content', 'Link to pages or external sites'],
+  countdown: ['Content', 'Count down to an event'],
+  checklist: ['Content', 'Give each member a task list'],
+  table: ['Content', 'Organize information in rows and columns'],
+  embed: ['Content', 'Show a YouTube or Vimeo video'],
+  faq: ['Content', 'Answer common questions'],
+  snippet: ['Content', 'Let members copy a message or code'],
+  goal: ['Content', 'Track a target with a progress bar'],
+  clock: ['Content', 'Compare local time with UTC'],
+  servers: ['Game', 'Browse running game servers'],
+  players: ['Game', 'See who is playing now'],
+  activity: ['Game', 'Chart player activity'],
+  runtime: ['Game', 'Read recent game events'],
+  info: ['Game', 'Show game server details'],
+  lookup: ['Game', 'Find a linked player'],
+  map: ['Game', 'Plot server locations'],
+  commands: ['Game', 'Review recent staff commands'],
+  control: ['Staff shifts', 'Start, pause or finish a shift'],
+  active: ['Staff shifts', 'See who is on duty'],
+  personal: ['Staff shifts', 'Review your own shifts'],
+  leaderboard: ['Staff shifts', 'Rank staff by time worked'],
+  history: ['Staff shifts', 'Browse past shifts'],
+  quota: ['Staff shifts', 'Compare hours worked with quotas'],
+  directory: ['Staff shifts', 'Find staff members and roles'],
+  hours: ['Staff shifts', 'Chart staff hours'],
+  reports: ['Moderation', 'Review player reports'],
+  punishments: ['Moderation', 'See recent moderation actions'],
+  moderation: ['Moderation', 'Browse moderation records'],
+  quick: ['Moderation', 'Run commands for a player'],
+  watch: ['Moderation', 'Monitor selected players'],
+  appeals: ['Moderation', 'Open appeal review threads'],
+  notes: ['Moderation', 'Read staff notes'],
+  statistics: ['Moderation', 'Summarize moderation activity'],
+  metric: ['Data', 'Count or summarize a filtered feed'],
+} satisfies Record<Exclude<Kind, 'module'>, [string, string]>;
 const hints: Partial<Record<Kind, string>> = {
   text: 'Use # for headings, **bold** and [label](https://…).',
   section: '',
+  faq: 'One per line, for example What is a shift? | Time spent on duty.',
+  snippet: 'Text members can copy',
+  goal: 'Current amount and target, for example 35 / 100',
   announcement: 'Message with optional formatting',
   links: 'One per line: Label | https://… or Label | pages/slug',
   checklist: 'One task per line',
@@ -546,13 +590,24 @@ export default function Builder() {
         {toggle('Default homepage', book.home === page.id, (v) =>
           setBook({ ...book, home: v ? page.id : '' }),
         )}
-        {roleList(
-          'Homepage for these roles · first matching page wins',
-          roles,
-          page.homeRoles,
-          (homeRoles) => patch({ homeRoles }),
-        )}
-        {audience(roles, page, patch)}
+        <details
+          open={
+            !!(page.homeRoles.length || page.roles.length || page.permission)
+          }
+        >
+          <summary className="cursor-pointer text-sm font-medium">
+            Role homepages and access
+          </summary>
+          <div className="mt-3 space-y-3">
+            {roleList(
+              'Homepage for these roles · first matching page wins',
+              roles,
+              page.homeRoles,
+              (homeRoles) => patch({ homeRoles }),
+            )}
+            {audience(roles, page, patch)}
+          </div>
+        </details>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -591,72 +646,76 @@ export default function Builder() {
         </div>
       </>
     );
-  if (mode === 'library')
+  if (mode === 'library') {
+    const query = search.trim().toLowerCase();
+    const choices = [
+      ...(Object.keys(catalog) as (keyof typeof catalog)[]).map((kind) => ({
+        group: catalog[kind][0],
+        title: labels[kind],
+        detail: catalog[kind][1],
+        key: kind,
+        select: () => add(kind),
+      })),
+      ...library.map((d) => ({
+        group: 'Marketplace',
+        title: d.title,
+        detail: d.moduleName,
+        key: definitionKey(d),
+        select: () => add('module', d),
+      })),
+    ].filter((item) =>
+      [item.title, item.detail, item.group].some((text) =>
+        text.toLowerCase().includes(query),
+      ),
+    );
     content = (
       <>
         {field('Search widgets', search, filter)}
-        {['Content', 'Game', 'Staff shifts', 'Moderation', 'Marketplace'].map(
-          (group, i) => {
-            const kinds = (Object.keys(labels) as Kind[])
-              .slice([0, 10, 18, 26, 35][i], [10, 18, 26, 35, 35][i])
-              .filter((k) =>
-                labels[k].toLowerCase().includes(search.toLowerCase()),
-              );
-            return kinds.length || i === 4 ? (
-              <div key={group}>
-                <h3 className="mb-2 font-semibold">{group}</h3>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {kinds.map((k) => (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      key={k}
-                      className="justify-start"
-                      onClick={() => add(k)}
-                    >
-                      <Plus size={14} />
-                      {labels[k]}
-                    </Button>
-                  ))}
-                  {i === 4 &&
-                    (library.length ? (
-                      library
-                        .filter((d) =>
-                          d.title.toLowerCase().includes(search.toLowerCase()),
-                        )
-                        .map((d) => (
-                          <Button
-                            key={definitionKey(d)}
-                            type="button"
-                            variant="outline"
-                            className="h-auto flex-col items-start whitespace-normal text-left"
-                            onClick={() => add('module', d)}
-                          >
-                            {d.title}
-                            <span className="text-xs text-muted-foreground">
-                              {d.moduleName}
-                            </span>
-                          </Button>
-                        ))
-                    ) : (
-                      <p className="col-span-full text-sm text-muted-foreground">
-                        Enable a published module with developer-provided
-                        widgets to see them here.
-                      </p>
-                    ))}
-                </div>
-              </div>
-            ) : null;
-          },
+        {!choices.length && (
+          <p role="status">No widgets found. Try “players” or “task”.</p>
+        )}
+        {Array.from(new Set(choices.map((item) => item.group))).map((group) => (
+          <div key={group}>
+            <h3 className="mb-2 font-semibold">{group}</h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {choices
+                .filter((item) => item.group === group)
+                .map((item) => (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    key={item.key}
+                    aria-label={item.title}
+                    className="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal py-3 text-left wrap-anywhere"
+                    onClick={item.select}
+                  >
+                    {item.title}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {item.detail}
+                    </span>
+                  </Button>
+                ))}
+            </div>
+          </div>
+        ))}
+        {!query && !library.length && (
+          <p className="text-sm text-muted-foreground">
+            Enable a marketplace module with widgets to see them here.
+          </p>
         )}
       </>
     );
+  }
   if (mode === 'widget' && w) {
     const hint = hints[w.kind];
     const source =
       library.find((d) => definitionKey(d) === w.moduleKey)?.source ||
       (w.kind === 'metric' ? w.source : w.kind);
     const data = ![
+      'faq',
+      'snippet',
+      'goal',
+      'clock',
       'text',
       'links',
       'table',
@@ -732,21 +791,44 @@ export default function Builder() {
               />
             </label>
           ))}
-        <div className="grid grid-cols-2 gap-3">
-          {field(
-            'Width · 1–12 columns',
-            String(w.width),
-            (v) => edit({ width: Number(v) }),
-            'number',
-          )}
-          {field(
-            'Height · 0 for auto',
-            String(w.height),
-            (v) => edit({ height: Number(v) }),
-            'number',
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">Width</span>
+          {(['Third', 'Half', 'Full'] as const).map((label, i) => {
+            const width = [4, 6, 12][i];
+            return (
+              <Button
+                key={label}
+                type="button"
+                size="sm"
+                aria-pressed={w.width === width}
+                variant={w.width === width ? 'default' : 'outline'}
+                onClick={() => edit({ width })}
+              >
+                {label}
+              </Button>
+            );
+          })}
         </div>
-        {toggle('Start a new row', w.newRow, (newRow) => edit({ newRow }))}
+        <details>
+          <summary className="cursor-pointer text-sm font-medium">
+            Custom size and row
+          </summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {field(
+              'Width · 1–12 columns',
+              String(w.width),
+              (v) => edit({ width: Number(v) }),
+              'number',
+            )}
+            {field(
+              'Height · 0 for auto',
+              String(w.height),
+              (v) => edit({ height: Number(v) }),
+              'number',
+            )}
+          </div>
+          {toggle('Start a new row', w.newRow, (newRow) => edit({ newRow }))}
+        </details>
         {data && (
           <>
             {required[source] && (
@@ -799,11 +881,16 @@ export default function Builder() {
             )}
           </>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {date('Show from', w.start, (start) => edit({ start }))}
-          {date('Hide after', w.end, (end) => edit({ end }))}
-        </div>
-        {audience(roles, w, edit)}
+        <details open={!!(w.start || w.end || w.roles.length || w.permission)}>
+          <summary className="cursor-pointer text-sm font-medium">
+            Schedule and visibility
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {date('Show from', w.start, (start) => edit({ start }))}
+            {date('Hide after', w.end, (end) => edit({ end }))}
+          </div>
+          {audience(roles, w, edit)}
+        </details>
       </>
     );
   }
@@ -816,7 +903,8 @@ export default function Builder() {
             Page builder
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Arrange pages and widgets, then publish them together.
+            Add widgets and preview your page. Save a draft or publish all pages
+            together.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1038,7 +1126,8 @@ export default function Builder() {
                     <CardHeader>
                       <CardTitle>Empty page</CardTitle>
                       <CardDescription>
-                        Add a widget to start building this page.
+                        Choose Add widget above. Start with rich text, a
+                        checklist or live server data.
                       </CardDescription>
                     </CardHeader>
                   </Card>
@@ -1213,7 +1302,13 @@ export default function Builder() {
           <DialogDescription>
             {mode === 'history'
               ? 'Restore a version as a draft. Publish to make it live.'
-              : 'Changes stay in this editor until saved.'}
+              : mode === 'library'
+                ? 'Search by name or purpose. Choose a widget to add it.'
+                : mode === 'widget'
+                  ? 'Changes appear on the page immediately. Save a draft to keep them.'
+                  : mode === 'create'
+                    ? 'Start from scratch or choose a template you can edit.'
+                    : 'Use lowercase letters, numbers and hyphens for the page address.'}
           </DialogDescription>
           <div className="min-h-0 space-y-4 overflow-y-auto p-1">{content}</div>
           <DialogClose asChild>

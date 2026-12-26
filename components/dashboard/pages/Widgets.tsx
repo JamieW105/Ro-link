@@ -221,6 +221,28 @@ function useFeed(url: string, live: boolean, refresh: number) {
   }, [url, live, refresh]);
   return state?.url === url ? state : undefined;
 }
+function TeamClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <div className="grid gap-3 tabular-nums">
+      {metric(
+        'UTC',
+        now.toISOString().slice(11, 19),
+        now.toISOString().slice(0, 10),
+      )}
+      {metric(
+        'Your local time',
+        now.toLocaleTimeString(),
+        now.toLocaleDateString(),
+      )}
+    </div>
+  );
+}
+
 function Countdown({ target }: { target: string }) {
   const [now, set] = useState(() => Date.now());
   useEffect(() => {
@@ -328,6 +350,80 @@ function Body({ w, ctx }: { w: Widget; ctx: Context }) {
         ))}
         {k === 'announcement' && check('Acknowledge', 0)}
       </>
+    );
+  if (k === 'clock') return <TeamClock />;
+  if (k === 'goal') {
+    const match = w.content
+      .trim()
+      .match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    const current = Number(match?.[1]),
+      target = Number(match?.[2]);
+    if (!Number.isFinite(current) || !Number.isFinite(target) || target <= 0)
+      return <Status>Enter a goal such as 35 / 100</Status>;
+    return (
+      <div className="space-y-3">
+        {metric(
+          'Progress',
+          current.toLocaleString() + ' / ' + target.toLocaleString(),
+        )}
+        <Progress
+          aria-label={w.title}
+          value={Math.min(100, (current / target) * 100)}
+        />
+      </div>
+    );
+  }
+  if (k === 'snippet')
+    return w.content ? (
+      <div className="space-y-3">
+        <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted p-3">
+          {w.content}
+        </pre>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(w.content);
+              notify('Text copied.');
+            } catch {
+              notify('Select the text above and copy it manually.');
+            }
+          }}
+        >
+          Copy text
+        </Button>
+      </div>
+    ) : (
+      <Status>Add text to copy</Status>
+    );
+  if (k === 'faq')
+    return (
+      <div className="divide-y">
+        {lines.map((line, i) => {
+          const split = line.indexOf('|');
+          if (
+            split < 1 ||
+            !line.slice(0, split).trim() ||
+            !line.slice(split + 1).trim()
+          )
+            return line.trim() || !w.content ? (
+              <p className="py-2 text-muted-foreground" key={i}>
+                Use Question | Answer on line {i + 1}
+              </p>
+            ) : null;
+          return (
+            <details className="py-2" key={i}>
+              <summary className="cursor-pointer font-medium">
+                {line.slice(0, split).trim()}
+              </summary>
+              <div className="mt-2">
+                {contentLine(line.slice(split + 1).trim())}
+              </div>
+            </details>
+          );
+        })}
+      </div>
     );
   if (k === 'checklist') return <>{lines.map((x, i) => x && check(x, i))}</>;
   if (k === 'countdown') return <Countdown target={w.content} />;
