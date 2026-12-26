@@ -251,7 +251,7 @@ function TestLab({ files, entry, active }: Props) {
         </CardContent>
       </Card>
       <p className="text-xs leading-5 text-muted-foreground">
-        Mocks include Players, sibling modules, Init, Start, Commands and SendBotMessage. Settings start empty. Runs
+        Mocks include Players, sibling modules, Init, Start, Commands and SendBotMessage. Global CONFIG fields supply default settings. Runs
         stop after five seconds. A pass means the handler completed without an error. It does not verify Roblox or
         Discord delivery.
       </p>

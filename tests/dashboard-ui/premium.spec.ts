@@ -337,3 +337,39 @@ test('Module tools run local Luau, apply configuration and restore a checkpoint'
   await expect(dialog.getByText('Failed', { exact: true })).toBeVisible({ timeout: 8000 });
   await expect(dialog.locator('pre')).toContainText('assertion failed');
 });
+
+test('IDE imports a legacy module and runs Init with its settings', async ({ page, context }) => {
+  const secret = process.env.PLAYWRIGHT_IDE_SECRET;
+  test.skip(!secret, 'Requires matching local auth secrets.');
+  const token = await encode({
+    secret: secret!,
+    token: { sub: id, name: 'Developer', accessTokenExpires: Date.now() + 3600000 },
+  });
+  await context.addCookies([{ name: 'next-auth.session-token', value: token, url: 'http://127.0.0.1:3100' }]);
+  await mock(page);
+  const source = `CONFIG = { Enabled = { Type = "Bool", Default = false } }
+local Module = {}
+function Module.Init(context, settings)
+  assert(context.Settings.Enabled == false and settings == context.Settings)
+  game.Players.PlayerAdded:Connect(function(player) context.Log(context.Config.Enabled.Type, player.Name) end)
+end
+return Module`;
+  let submitted: unknown;
+  await page.route('**/modules/ide', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    submitted = route.request().postDataJSON();
+    return route.fulfill({ json: { module: addon } });
+  });
+  await page.route('**/ide/sample', (route) => route.fulfill({ json: {
+    module: addon,
+    project: { revision: 1, manifest: { entrypoints: { server: 'Server/Main.server' } } },
+    files: [{ id: 'server', kind: 'server_script', name: 'Main.server', path: 'Server/Main.server', sourceCode: source, revision: 1 }],
+  } }));
+  await page.goto('/dashboard/modules/ide?new=1');
+  await page.getByLabel('Legacy module').setInputFiles({ name: 'Tools.lua', mimeType: 'text/plain', buffer: Buffer.from(source) });
+  await page.getByRole('button', { name: 'Create draft' }).click();
+  await expect.poll(() => submitted).toEqual({ name: 'Tools', sourceCode: source });
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await page.getByRole('button', { name: 'Run test', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('Bool Builder123');
+});

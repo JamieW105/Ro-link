@@ -1497,13 +1497,16 @@ export default function ModuleIdeClient() {
           .catch((reason) => setError(reason.message)),
     },
   ].filter((command) => command.label.toLowerCase().includes(quickQuery.toLowerCase()));
-  async function createProject() {
+  async function createProject(file?: File) {
     if (creating || !title.trim()) return;
     setCreating(true);
     try {
+      if (file && (!/\.(lua|luau|txt)$/i.test(file.name) || file.size > 1_000_000))
+        throw new Error('Choose a .lua, .luau or .txt module up to 250,000 characters.');
+      const sourceCode = await file?.text();
       const result = await api<{ module: ModuleSummary }>('/api/dashboard/modules/ide', {
         method: 'POST',
-        body: JSON.stringify({ name: title.trim() }),
+        body: JSON.stringify({ name: title.trim(), sourceCode }),
       });
       setModules((current) => [result.module, ...current]);
       setModuleId(result.module.id);
@@ -1644,7 +1647,7 @@ export default function ModuleIdeClient() {
             <CardTitle>{loading ? 'Loading project…' : newProject ? 'New project' : 'Open a module'}</CardTitle>
             <CardDescription>
               {newProject
-                ? 'Create a private draft with a starter server script.'
+                ? 'Start with a template or import a single-file module as Server/Main.server in a private draft.'
                 : 'Choose a project from My modules or create a new draft.'}
             </CardDescription>
           </CardHeader>
@@ -1655,12 +1658,22 @@ export default function ModuleIdeClient() {
                   className="space-y-3"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void createProject();
+                    const file = new FormData(e.currentTarget).get('moduleFile');
+                    void createProject(file instanceof File && file.name ? file : undefined);
                   }}
                 >
                   <label>
                     Module name
                     <Input required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
+                  </label>
+                  <label className="block">
+                    Legacy module (optional)
+                    <Input type="file" name="moduleFile" accept=".lua,.luau,.txt" disabled={creating}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file && !title.trim()) setTitle(file.name.replace(/\.(lua|luau|txt)$/i, '').slice(0, 120));
+                      }}
+                    />
                   </label>
                   <Button type="submit" disabled={creating || !title.trim()}>
                     Create draft
