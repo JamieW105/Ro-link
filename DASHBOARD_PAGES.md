@@ -10,7 +10,7 @@ Configure a custom dashboard for a server in Management. Members with dashboard 
 
 1. Choose a template or a blank page. Give it a name, icon, group and lowercase URL slug. Custom pages are available at `/dashboard/{serverId}/pages/{slug}`.
 2. Set the default homepage and any role assignments. A role can have one homepage. For members holding multiple roles, the first visible matching page in navigation order wins.
-3. Add widgets. Drag the handles to reorder pages and widgets. Drag the column count or focus it and press the arrow keys to resize. You can also set the width, height and row start in the widget editor. Narrow screens stack widgets.
+3. Choose **Add widget** and search by name or purpose, such as “task”. Pick **Third**, **Half** or **Full** for the width. Expand **Custom size and row** for finer control or **Schedule and visibility** to limit when and to whom a widget appears. Drag the handles to reorder pages and widgets. Drag the column count or focus it and press the arrow keys to resize. You can also set the width, height and row start in the widget editor. Narrow screens stack widgets.
 4. Use preview to inspect different widths or simulate one configured role. Preview uses the editor's own authorized data, with widget mutations disabled. It does not impersonate another Discord account.
 5. Save a draft or publish the entire workspace. Revision checks prevent overwriting a newer edit. The history panel lists the latest 100 snapshots. Restoring a snapshot loads it for editing. Publish to make it visible. Existing viewers refresh within a minute.
 
@@ -18,6 +18,10 @@ Role visibility requires at least one matching role when roles are selected. The
 
 ## Content and operations
 
+- **FAQ** displays expandable answers. Enter one question and answer per line, separated by `|`, such as `Where do I start? | Open the handbook.`
+- **Copyable text** lets readers copy a message or code sample, including line breaks. Only include text intended for everyone who can see the widget.
+- **Goal progress** displays a manually updated value and target, such as `35 / 100`. The bar fills at the target and the numbers show any extra progress.
+- **Team clock** compares UTC with each reader’s local date and time.
 - Rich text supports headings, bold text and HTTPS links. Tables use a heading row and pipe-separated fields. Button groups take one `Label | pages/slug` or `Label | https://…` per line. Embeds allow sandboxed YouTube privacy-enhanced and Vimeo player URLs.
 - Announcement acknowledgements and checklist items are per member. Changing the content, title or start time creates a new set of responses. Page views count visits, including repeat visits. Times are entered in local time and stored in UTC.
 - Game logs use up to 200 recent runtime events. Set the job ID, log level, origin, text filter, entry count and refresh interval independently for each widget. Game server locations require explicit `job ID | latitude | longitude | label` entries. The map uses Natural Earth coastlines via world-atlas.

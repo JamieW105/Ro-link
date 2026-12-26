@@ -155,8 +155,28 @@ test('build, preview, save, publish and open a role-aware homepage', async ({
   await page.getByLabel('Page address', { exact: false }).fill('shift-desk');
   await page.getByLabel('Navigation group').fill('Workspace');
   await button('Done').click();
+  for (const [name, query, content] of [
+    ['FAQ', 'questions', 'Where do I start? | Read the handbook.'],
+    ['Goal progress', 'target', '35 / 100'],
+    ['Copyable text', 'copy', 'Welcome to the team!'],
+    ['Team clock', 'UTC', ''],
+  ]) {
+    await button('Add widget').click();
+    const search = page.getByLabel('Search widgets');
+    await search.fill('xyzzy');
+    await expect(page.getByText(/No widgets found/)).toBeVisible();
+    await search.fill(query);
+    await button(name).click();
+    if (content)
+      await page.getByRole('dialog').locator('textarea').fill(content);
+    await button('Full').click();
+    await button('Done').click();
+  }
   await button('Save draft').click();
   await expect.poll(() => revision).toBe(1);
+  expect(draft.pages[1].widgets.slice(-4).every((w) => w.width === 12)).toBe(
+    true,
+  );
   expect(live.pages.length).toBe(0);
   await button('Publish').click();
   await button('Confirm').click();
@@ -179,6 +199,13 @@ test('build, preview, save, publish and open a role-aware homepage', async ({
     page.getByRole('heading', { name: 'Shift desk', exact: true }),
   ).toBeVisible();
   await expect(page.locator('html')).not.toHaveClass(/dark/);
+  await page.getByText('Where do I start?').click();
+  await expect(page.getByText('Read the handbook.')).toBeVisible();
+  await expect(
+    page.getByRole('progressbar', { name: 'Goal progress' }),
+  ).toHaveAttribute('aria-valuenow', '35');
+  await expect(button('Copy text')).toBeVisible();
+  await expect(page.getByText('Your local time')).toBeVisible();
   await expect(button('Pause')).toBeVisible();
   await expect(button('End shift')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('shifts.png') });
