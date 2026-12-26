@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { buildModuleProjectPackage, normalizeModuleProjectPath, normalizeModuleScriptPath, validateModuleProject, type ModuleProjectFile, type ModuleProjectManifest } from '../lib/moduleIde';
+import { importLegacyModule, buildModuleProjectPackage, normalizeModuleProjectPath, normalizeModuleScriptPath, validateModuleProject, type ModuleProjectFile, type ModuleProjectManifest } from '../lib/moduleIde';
 import { MODULE_CATEGORIES, parseModuleCategory } from '../lib/moduleCategories';
 import { validateBridgeEvent } from '../lib/moduleStudioBridge';
 import { validateModuleUiTree } from '../lib/moduleUiSchema';
@@ -183,4 +183,16 @@ test('visual settings round-trip through the publishing parser and preserve manu
     assert.equal(schema.message.defaultValue, 'Hello');
     assert.equal(configBlock('local CONFIG = {}'), null);
     assert.equal(configBlock(source.replace('Default = 250', 'Default = 100')), null);
+});
+
+test('legacy imports preserve source and use the creator CONFIG schema and version', () => {
+    const source = readFileSync('scripts/RoLinkModuleFunctionTest.lua', 'utf8').replace('1.0.0', '2.3.4');
+    const result = importLegacyModule(source);
+    if ('error' in result) assert.fail(result.error);
+    assert.equal(result.source, source);
+    assert.equal(result.version, '2.3.4');
+    assert.equal(result.configSchema?.Enable_CreateUI_Test.defaultValue, false);
+    for (const invalid of [null, '  ', 'a'.repeat(250001), 'a\0b']) {
+        assert.ok('error' in importLegacyModule(invalid));
+    }
 });

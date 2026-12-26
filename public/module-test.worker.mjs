@@ -34,7 +34,18 @@ function game:GetService(name)
     if name == "Players" then return players end
     error("Unsupported mock service: "..name)
 end
+local commands = {}
+local function registerCommand(name, handler)
+    if type(name) == "table" then
+        handler = handler or name.Handler
+        name = name.Name
+    end
+    assert(type(name) == "string" and type(handler) == "function", "Expected command name and handler")
+    commands[name] = handler
+end
 local context = {
+    RegisterCommand=registerCommand, RegisterPanelCommand=registerCommand,
+    Config={}, Settings={},
     Log=function(...) emit("Log", ...) end,
     Warn=function(...) emit("Warning", ...) end,
     GetPlayers=players.GetPlayers,
@@ -66,6 +77,17 @@ local function loadModule(path)
     }, {__index=base})
     setfenv(chunk, env)
     local result = chunk()
+    if path == entry then
+        local config = rawget(env, "CONFIG")
+        if type(config) == "table" then
+            context.Config = config
+            for key, field in pairs(config) do
+                if type(field) == "table" then
+                    context.Settings[key] = field.Default
+                end
+            end
+        end
+    end
     cache[path] = result
     return result
 end
@@ -76,10 +98,10 @@ end
 local ok, err = pcall(function()
     emit("Start", entry)
     local mod = loadModule(entry)
-    if type(mod) == "function" then mod(context,{})
+    if type(mod) == "function" then mod(context,context.Settings)
     elseif type(mod) == "table" then
-        if mod.Init then mod.Init(context,{}) end
-        if mod.Start then mod.Start(context,{}) end
+        if mod.Init then mod.Init(context,context.Settings) end
+        if mod.Start then mod.Start(context,context.Settings) end
     end
     emit("Event",event,username)
     if event == "Player joined" then players.PlayerAdded.fire(player)
@@ -90,7 +112,15 @@ local ok, err = pcall(function()
     elseif event == "Command" then
         local args = {username=username}
         local function normalize(s) return (string.upper(s):gsub("[ %-]", "_")) end
-        for name,fn in pairs(type(mod)=="table" and mod.Commands or {}) do
+        if type(mod) == "table" then
+            for name,fn in pairs(mod.Commands or {}) do commands[name] = fn end
+            for key,panel in pairs(mod.PanelCommands or {}) do
+                if type(panel) == "table" and panel.Handler then
+                    registerCommand(panel.Name or key, panel.Handler)
+                end
+            end
+        end
+        for name,fn in pairs(commands) do
             if normalize(name)==normalize(command) then
                 fn({name=name,args=args},context,args)
                 count+=1

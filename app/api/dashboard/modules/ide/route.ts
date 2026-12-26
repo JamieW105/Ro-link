@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { importLegacyModule } from '@/lib/moduleIde';
 import { requireModuleIdeUser, noStoreJson } from '@/lib/moduleIdeAuth';
 import { checksumModuleSource, slugifyModuleName, trimModuleString } from '@/lib/modules';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
@@ -36,23 +37,25 @@ export async function GET() {
 export async function POST(req: Request) {
     const auth = await requireModuleIdeUser();
     if ('error' in auth) return auth.error;
-    const body = await req.json().catch(() => null) as { name?: string; description?: string } | null;
+    const body = await req.json().catch(() => null) as { name?: string; description?: string; sourceCode?: unknown } | null;
     const name = trimModuleString(body?.name, 120);
     if (!name) return NextResponse.json({ error: 'Module name is required.' }, { status: 400 });
     const description = trimModuleString(body?.description, 2000);
-    const source = `return {\n    Init = function(context, settings)\n        context.Log("Module loaded")\n    end,\n}\n`;
+    const imported = body?.sourceCode === undefined ? undefined : importLegacyModule(body.sourceCode);
+    if (imported && 'error' in imported) return NextResponse.json(imported, { status: 400 });
+    const source = imported?.source ?? `return {\n    Init = function(context, settings)\n        context.Log("Module loaded")\n    end,\n}\n`;
     const client = getSupabaseAdmin();
     const slug = await uniqueSlug(name);
     const { data, error } = await client.from('addon_modules').insert({
         slug,
         name,
         description,
-        version: '1.0.0',
+        version: imported?.version ?? '1.0.0',
         category: 'General',
         status: 'DRAFT',
         source_code: source,
         source_checksum: checksumModuleSource(source),
-        config_schema: {},
+        config_schema: imported?.configSchema ?? {},
         author_discord_id: auth.discordUserId,
     }).select('id, slug, name, description, cover_images, version, category, status, created_at, updated_at').single();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });

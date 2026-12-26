@@ -2,7 +2,7 @@ import { moduleWidgets } from './dashboardPages';
 import { parseModuleCoverPaths } from '@/lib/moduleCovers';
 import { createHash } from 'crypto';
 
-import { checksumModuleSource, parseModuleConfigSchema, trimModuleString } from '@/lib/modules';
+import { checksumModuleSource, parseModuleConfigSchema, sanitizeAddonModuleInput, trimModuleString } from '@/lib/modules';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { validateModuleUiTree } from '@/lib/moduleUiSchema';
 import { isModuleVersionGreater, MODULE_VERSION_PATTERN } from '@/lib/moduleVersions';
@@ -108,6 +108,19 @@ export function normalizeModuleProjectPath(value: unknown) {
 
 export function isModuleFileKind(value: unknown): value is ModuleFileKind {
     return ['folder', 'server_script', 'client_script', 'shared_module', 'ui', 'manifest'].includes(String(value));
+}
+
+export function importLegacyModule(source: unknown) {
+    if (typeof source !== 'string' || source.includes('\0') || source.length > 250_000) {
+        return { error: 'Choose a text module up to 250,000 characters.' } as const;
+    }
+    const parsed = sanitizeAddonModuleInput({ sourceCode: source }, true);
+    if ('errors' in parsed) return { error: parsed.errors.join(' ') } as const;
+    return {
+        source,
+        version: parsed.input.version || '1.0.0',
+        configSchema: parsed.input.configSchema,
+    };
 }
 
 export function defaultModuleManifest(module: Pick<AddonModuleOwnerRow, 'name' | 'description' | 'version'>): ModuleProjectManifest {
