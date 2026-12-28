@@ -86,6 +86,13 @@ for(const theme of ['light','dark']) {
     const {errors}=await fixtures(page);await page.addInitScript(value=>localStorage.setItem('rolink-theme',value),theme);
     await page.goto('/docs');await expect(page.locator('h1')).toBeVisible();
     await color(page.locator('[data-public-theme]'),'backgroundColor',theme==='dark'?'oklch(0.145 0 0)':'oklch(1 0 0)');
+    const main = page.getByRole('main');
+    const start = main.getByRole('link', {name: 'Get started'});
+    await expect(start).toBeVisible();
+    await start.click();
+    await expect(main.getByRole('heading', {level: 1, name: 'Getting Started'})).toBeVisible();
+    await page.goBack();
+    await expect(start).toBeVisible();
     await page.keyboard.press('Control+k');const dialog=page.getByRole('dialog',{name:'Search documentation'});await expect(dialog).toBeVisible();
     await dialog.getByRole('textbox',{name:'Search documentation'}).fill('API');
     await expect(dialog.getByRole('button').filter({hasText:/API/}).first()).toBeVisible();
@@ -93,6 +100,7 @@ for(const theme of ['light','dark']) {
     const menu=page.getByRole('button',{name:'Open documentation navigation'});if(await menu.isVisible())await menu.click();
     await page.getByRole('navigation',{name:'Documentation pages'}).getByRole('button',{name:'Public API',exact:true}).click();
     await expect(page.locator('[data-slot="table"]').first()).toBeVisible();
+    expect(await main.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
     await color(page.locator('[data-slot="card"]').first(),'backgroundColor',theme==='dark'?'oklch(0.205 0 0)':'oklch(1 0 0)');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:`/workspace/artifacts/dice-${theme}-public-docs-${test.info().project.name}.png`,fullPage:true});
