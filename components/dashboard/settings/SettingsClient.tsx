@@ -806,7 +806,7 @@ export default function SettingsClient({ view = 'overview' }: SettingsClientProp
         {
             title: 'Game Connection',
             icon: KeyRound,
-            description: 'Configure Roblox place IDs, API keys, and install the game script.',
+            description: 'Link your Roblox experience and install Ro-Link in Studio.',
             href: `/dashboard/${id}/settings/setup`,
         },
         {

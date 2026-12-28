@@ -676,8 +676,9 @@ test("previous wave selects historical dates and quota and handles missing histo
 test("setup uses shared controls with readable actions in both themes", async ({ page }) => {
   await mockDashboard(page);
   await page.goto(`/dashboard/${serverId}/settings/setup`);
-  await expect(page.getByRole('heading', { name: 'Setup Complete' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finish setup in Roblox Studio' })).toBeVisible();
   const plugin = page.getByRole('link', { name: 'Open Plugin' });
+  await expect(page.getByLabel("Security key", { exact: true })).toHaveAttribute("type", "password");
   await expect(plugin).toHaveAttribute('data-slot', 'button');
   await expect(page.getByRole('button', { name: 'Copy security key' })).toBeVisible();
   for (const theme of ['light', 'dark']) {
@@ -702,9 +703,37 @@ test("setup uses shared controls with readable actions in both themes", async ({
     })).toBeGreaterThanOrEqual(4.5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.getByRole('button', { name: 'Reset bridge handshake' }).click();
+  await page.getByRole('button', { name: 'Edit game details' }).click();
   await expect(page.getByLabel('Place ID', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Request auth key' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save and continue' })).toBeVisible();
+});
+
+test("setup saves game details and keeps the Studio key masked when editing", async ({ page }) => {
+  const errors = await mockDashboard(page);
+  await page.route("**/api/dashboard/server-config*", async route => {
+    if (route.request().method() === "GET") return route.fulfill({ body: "null", contentType: "application/json" });
+    const data = route.request().postDataJSON();
+    expect(data).toEqual({ serverId, placeId: "123", universeId: "456", openCloudKey: "example", apiKey: "" });
+    await route.fulfill({ json: { place_id: "123", universe_id: "456", open_cloud_key: "example", api_key: "test-key" } });
+  });
+  await page.goto(`/dashboard/${serverId}/setup`);
+  const place = page.getByLabel("Place ID", { exact: true });
+  await place.fill("123");
+  await page.getByLabel("Universe ID").fill("456");
+  await page.getByLabel("Open Cloud API key").fill("example");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  const key = page.getByLabel("Security key", { exact: true });
+  await expect(key).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show security key" }).press("Enter");
+  await expect(key).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Edit game details" }).click();
+  await expect(place).toHaveValue("123");
+  await place.fill("789");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(key).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Edit game details" }).click();
+  await expect(place).toHaveValue("123");
+  expect(errors).toEqual([]);
 });
 
 test("server dashboard scrolls content and navigation without scrolling the document", async ({ page, isMobile }) => {
