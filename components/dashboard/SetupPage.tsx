@@ -1,323 +1,234 @@
 'use client';
-import { PageIcon } from "@/components/dashboard/PageIcon";
 
-import { Card } from '@/components/ui/card';
-import { Status, StatusIndicator, StatusLabel } from '@/components/ui/status';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Copy, ExternalLink, KeyRound, RefreshCw, ShieldAlert } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowRight, Check, Copy, ExternalLink, Eye, EyeOff, Pencil } from "lucide-react";
+import { usePermissions } from "@/context/PermissionsContext";
+import { PageIcon } from "@/components/dashboard/PageIcon";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Status, StatusLabel } from "@/components/ui/status";
 
 const INSTALLER_PLUGIN_URL = "https://create.roblox.com/store/asset/87859041511603/RoLink-installer";
+const CREATOR_URL = "https://create.roblox.com/dashboard";
+const hint = "text-sm leading-relaxed text-muted-foreground";
+const external = "inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4";
 
-const KeyIcon = () => <KeyRound size={16} aria-hidden="true" />;
-const CopyIcon = () => <Copy size={14} aria-hidden="true" />;
-const ExternalLinkIcon = () => <ExternalLink size={14} aria-hidden="true" />;
-const RefreshIcon = () => <RefreshCw size={14} aria-hidden="true" />;
-
-const setupSteps = [
-    "Install the RoLink installer plugin from the Roblox Creator Store.",
-    "Open your experience in Roblox Studio and launch the plugin from the Plugins tab.",
-    "Paste the Security Key into the installer when prompted.",
-    "Let the plugin place and configure the Ro-Link bridge for this experience.",
-    "Publish the place, then verify HTTP Requests and API Services are enabled if your experience requires them."
-];
-
-const installerHighlights = [
-    {
-        title: "Install in Studio",
-        body: "Add the plugin from the Creator Store, then open it from the Plugins tab inside Roblox Studio."
-    },
-    {
-        title: "Paste your key",
-        body: "Use the Security Key from this page when the plugin asks for your Ro-Link credentials."
-    },
-    {
-        title: "Publish and test",
-        body: "Save and publish the place, then join a live server to confirm the dashboard starts receiving data."
-    }
-];
-
-type DashboardGuild = {
-    id?: string;
-    permissions?: string;
-};
-
-type ServerSetupConfig = {
+type Config = {
     api_key?: string | null;
     place_id?: string | null;
     universe_id?: string | null;
     open_cloud_key?: string | null;
 };
 
-type SessionUserWithId = {
-    id?: string;
-};
-
 export default function DashboardSetupPage() {
-    const { id } = useParams();
-    const { data: session } = useSession();
-    const router = useRouter();
+    const { id } = useParams<{ id: string }>();
+    const permissions = usePermissions();
+    if (!permissions.is_admin && !permissions.can_manage_settings) {
+        return <p role="alert">You need permission to manage settings to connect a game.</p>;
+    }
+    return <GameConnection key={id} id={id} />;
+}
 
-    const [step, setStep] = useState(1);
-    const [placeId, setPlaceId] = useState("");
-    const [universeId, setUniverseId] = useState("");
-    const [openCloudKey, setOpenCloudKey] = useState("");
-    const [apiKey, setApiKey] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [initialLoading, setInitialLoading] = useState(true);
-    const [isReadOnly, setIsReadOnly] = useState(true);
+function GameConnection({ id }: { id: string }) {
+    const { data: session } = useSession();
+    const userId = (session?.user as { id?: string } | undefined)?.id;
+    const router = useRouter();
+    const heading = useRef<HTMLHeadingElement>(null);
+    const [config, setConfig] = useState<Config | null>(null);
+    const [editing, setEditing] = useState(false);
+    const [visible, setVisible] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+    const [copied, setCopied] = useState(false);
+    const configured = Boolean(config?.api_key);
 
     useEffect(() => {
-        async function checkStatus() {
-            if (!id || !session) return;
+        if (!userId) return;
+        const controller = new AbortController();
+        async function load() {
+            try {
+                const guildResponse = await fetch("/api/guilds", { signal: controller.signal });
+                if (!guildResponse.ok) throw new Error();
+                const guilds: { id: string; permissions?: string }[] = await guildResponse.json();
+                const guild = guilds.find(entry => entry.id === id);
+                if (!guild || (guild.permissions === "0" && userId === "953414442060746854")) {
+                    router.push(`/dashboard/${id}`);
+                    return;
+                }
+                const response = await fetch(`/api/dashboard/server-config?serverId=${encodeURIComponent(id)}`, {
+                    cache: "no-store", signal: controller.signal,
+                });
+                if (!response.ok) throw new Error();
+                const data: Config | null = await response.json();
+                if (controller.signal.aborted) return;
+                setConfig(data ?? {});
+                setEditing(!data?.api_key);
+            } catch {
+                if (!controller.signal.aborted) setError("Couldn’t load game details. Refresh the page to try again.");
+            }
+        }
+        load();
+        return () => controller.abort();
+    }, [id, router, userId]);
 
-            const res = await fetch("/api/guilds");
-            const guilds = await res.json() as DashboardGuild[];
-            const guild = guilds.find((entry) => entry.id === id);
-            const sessionUser = session.user as SessionUserWithId;
+    function editDetails(next: boolean) {
+        setError("");
+        setCopied(false);
+        setVisible(false);
+        setEditing(next);
+        heading.current?.focus({ preventScroll: true });
+        heading.current?.scrollIntoView({ block: "nearest" });
+    }
 
-            if (!guild || (guild.permissions === "0" && sessionUser.id === "953414442060746854")) {
-                router.push(`/dashboard/${id}`);
+    async function save(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        setSaving(true);
+        setError("");
+        try {
+            const response = await fetch("/api/dashboard/server-config", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ serverId: id, apiKey: config?.api_key || "", ...Object.fromEntries(values) }),
+            });
+            const data = await response.json();
+            if (!response.ok || !data?.api_key) {
+                setError(data?.error || "Couldn’t save game details. Check your entries and try again.");
                 return;
             }
-
-            setIsReadOnly(false);
-
-            const configRes = await fetch(`/api/dashboard/server-config?serverId=${encodeURIComponent(String(id))}`, {
-                cache: 'no-store',
-            });
-            const data = configRes.ok ? await configRes.json() as ServerSetupConfig | null : null;
-
-            if (data) {
-                setApiKey(data.api_key || "");
-                setPlaceId(data.place_id || "");
-                setUniverseId(data.universe_id || "");
-                setOpenCloudKey(data.open_cloud_key || "");
-                setStep(4);
-            }
-
-            setInitialLoading(false);
+            setConfig(data);
+            editDetails(false);
+        } catch {
+            setError("Couldn’t save game details. Check your connection and try again.");
+        } finally {
+            setSaving(false);
         }
+    }
 
-        checkStatus();
-    }, [id, router, session]);
-
-    async function handleSetup(event: React.FormEvent) {
-        event.preventDefault();
-        setLoading(true);
-        setError(null);
-
-        const response = await fetch('/api/dashboard/server-config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                serverId: id,
-                placeId,
-                universeId,
-                openCloudKey,
-                apiKey,
-            }),
-        });
-        const payload = await response.json().catch(() => ({}));
-
-        if (!response.ok) {
-            setError(String(payload.error || 'Failed to save setup.'));
-            setLoading(false);
-            return;
+    async function copyKey() {
+        if (!config?.api_key) return;
+        try {
+            await navigator.clipboard.writeText(config.api_key);
+            setCopied(true);
+            setError("");
+        } catch {
+            setCopied(false);
+            setError("Clipboard unavailable. Show the security key and copy it manually.");
         }
-
-        setApiKey(String(payload.api_key || ""));
-        setStep(2);
-        setLoading(false);
     }
 
-    if (initialLoading) {
-        return null;
-    }
-
-    if (isReadOnly) {
-        return (
-            <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
-                <div className="w-16 h-16 bg-muted rounded-xl flex items-center justify-center mb-6 text-muted-foreground border border-border">
-                    <ShieldAlert size={32} aria-hidden="true" />
-                </div>
-                <h1 className="text-2xl font-medium mb-2 tracking-tight">Access Denied</h1>
-                <p className="text-muted-foreground mb-8 max-w-sm text-sm">You have read-only access to this dashboard. You cannot modify server configuration.</p>
-            </div>
-        );
-    }
+    if (!config) return <p role={error ? "alert" : "status"} className={hint}>{error || "Loading game details…"}</p>;
 
     return (
-        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <div className={`w-full transition-all duration-700 ${step === 1 ? "max-w-md mx-auto mt-20" : "max-w-7xl"}`}>
-                {step === 1 ? (
-                    <Card className="p-6">
-                        <PageIcon name="setup" />
-                        <h1 className="text-2xl font-medium mb-2 tracking-tight">Setup</h1>
-                        <p className="text-muted-foreground text-sm font-medium mb-8">Connect your Roblox game to Discord.</p>
+        <div className="mx-auto w-full max-w-4xl space-y-6">
+            <header className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                    <PageIcon name="setup" />
+                    <div>
+                        <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">Game connection</h1>
+                        <p className={hint}>Link your Roblox experience to this Discord server.</p>
+                    </div>
+                </div>
+                {!editing && <Button type="button" variant="outline" onClick={() => editDetails(true)}>
+                    <Pencil size={15} /> Edit game details
+                </Button>}
+            </header>
 
-                        <form onSubmit={handleSetup} className="space-y-6">
-                            <div className="grid grid-cols-2 gap-4">
+            {editing ? (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Game details</CardTitle>
+                        <CardDescription>Use IDs and an Open Cloud key from the same experience. You’ll get a separate key for the Studio plugin.</CardDescription>
+                    </CardHeader>
+                    <form onSubmit={save}>
+                        <CardContent>
+                            <fieldset disabled={saving} className="grid min-w-0 gap-6 sm:grid-cols-2">
                                 <div className="space-y-2">
-                                    <label htmlFor="place-id" className="text-sm font-medium block">Place ID</label>
-                                    <Input
-                                        type="text"
-                                        required
-                                        id="place-id" placeholder="Place ID"
-                                        className="w-full transition-all"
-                                        value={placeId}
-                                        onChange={(event) => setPlaceId(event.target.value)}
-                                    />
+                                    <label htmlFor="placeId" className="text-sm font-medium">Place ID</label>
+                                    <Input id="placeId" name="placeId" required inputMode="numeric" pattern="[0-9]+" title="Enter digits only" placeholder="1234567890" defaultValue={config.place_id || ""} />
+                                    <p className={hint}>Copy the number after <code>/games/</code> in your Roblox game URL.</p>
                                 </div>
                                 <div className="space-y-2">
-                                    <label htmlFor="universe-id" className="text-sm font-medium block">Universe ID</label>
-                                    <Input
-                                        type="text"
-                                        required
-                                        id="universe-id" placeholder="Universe ID"
-                                        className="w-full transition-all"
-                                        value={universeId}
-                                        onChange={(event) => setUniverseId(event.target.value)}
-                                    />
+                                    <label htmlFor="universeId" className="text-sm font-medium">Universe ID</label>
+                                    <Input id="universeId" name="universeId" required inputMode="numeric" pattern="[0-9]+" title="Enter digits only" placeholder="9876543210" defaultValue={config.universe_id || ""} />
+                                    <p className={hint}>Open your game in <a className={external} href={`${CREATOR_URL}/creations/experiences`} target="_blank" rel="noreferrer">Creator Dashboard <ExternalLink size={12} /></a> and copy the number after <code>/experiences/</code> in the URL.</p>
                                 </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="open-cloud-key" className="text-sm font-medium block">Open Cloud API Key</label>
-                                <Input
-                                    type="password"
-                                    required
-                                    id="open-cloud-key" placeholder="Enter Roblox API Key"
-                                    className="w-full transition-all"
-                                    value={openCloudKey}
-                                    onChange={(event) => setOpenCloudKey(event.target.value)}
-                                />
-                            </div>
-
-                            {error ? <p className="text-red-700 dark:text-red-400 text-xs font-medium">{error}</p> : null}
-
-                            <Button variant="default" size="default"
-                                type="submit"
-                                disabled={loading}
-                                className="w-full transition-all disabled:opacity-50 flex items-center justify-center"
-                            >
-                                {loading ? (
-                                    <div className="w-4 h-4 border-2 border-border border-t-transparent rounded-full animate-spin"></div>
-                                ) : (
-                                    "Request auth key"
-                                )}
-                            </Button>
-                        </form>
-                    </Card>
-                ) : (
-                    <Card className="p-6">
-                        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 xl:gap-12">
-                            <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-4 mb-10">
-                                    <PageIcon name="verification" />
-                                    <div>
-                                        <h1 className="text-2xl font-medium tracking-tight">Setup Complete</h1>
-                                        <Status className="mt-2"><StatusIndicator /><StatusLabel>Active</StatusLabel></Status>
+                                <div className="space-y-2 sm:col-span-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+                                        <label htmlFor="openCloudKey">Open Cloud API key</label>
+                                        <a className={external} href={`${CREATOR_URL}/open-cloud`} target="_blank" rel="noreferrer">Create API key <ExternalLink size={13} /></a>
                                     </div>
+                                    <Input id="openCloudKey" name="openCloudKey" type="password" required pattern=".*\S.*" autoComplete="off" placeholder="Paste your Roblox API key" defaultValue={config.open_cloud_key || ""} />
+                                    <p className={hint}>Create the key as the experience owner. Grant Messaging Service (Publish) and User API (Read) for this experience.</p>
                                 </div>
-
-                                <div className="space-y-8">
-                                    <Card className="p-4">
-                                        <h2 className="text-sm text-foreground font-medium flex items-center gap-2 mb-4">
-                                            <KeyIcon />
-                                            Security Key
-                                        </h2>
-                                        <div className="flex gap-3">
-                                            <code className="min-w-0 flex-1 bg-card px-4 py-3 rounded-lg font-mono text-xs text-foreground break-all border border-border">
-                                                {apiKey}
-                                            </code>
-                                            <Button type="button" aria-label="Copy security key" variant="outline" size="icon"
-                                                onClick={() => navigator.clipboard.writeText(apiKey)}
-                                                className="transition-all"
-                                            >
-                                                <CopyIcon />
+                            </fieldset>
+                            {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+                        </CardContent>
+                        <CardFooter className="flex-wrap justify-end border-t border-border pt-4">
+                            {configured && <Button type="button" variant="outline" disabled={saving} onClick={() => editDetails(false)}>Cancel</Button>}
+                            <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save and continue"} <ArrowRight size={16} /></Button>
+                        </CardFooter>
+                    </form>
+                </Card>
+            ) : (
+                <Card>
+                    <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 border-b border-border">
+                        <CardTitle>Finish setup in Roblox Studio</CardTitle>
+                        <Status><Check size={14} /><StatusLabel>Game details saved</StatusLabel></Status>
+                    </CardHeader>
+                    <CardContent>
+                        <ol className="divide-y divide-border">
+                            <li className="flex gap-4 py-6">
+                                <StepNumber value={1} />
+                                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-4">
+                                    <div className="min-w-0 flex-1 basis-72 space-y-1">
+                                        <h3 className="font-semibold">Install the Ro-Link plugin</h3>
+                                        <p className={hint}>Get the installer from the Creator Store. Open your game in Studio and launch Ro-Link from the Plugins tab.</p>
+                                    </div>
+                                    <Button asChild><a href={INSTALLER_PLUGIN_URL} target="_blank" rel="noreferrer">Open plugin <ExternalLink size={15} /></a></Button>
+                                </div>
+                            </li>
+                            <li className="flex gap-4 py-6">
+                                <StepNumber value={2} />
+                                <div className="min-w-0 flex-1 space-y-3">
+                                    <div className="space-y-1">
+                                        <h3 className="font-semibold">Paste your security key</h3>
+                                        <p className={hint}>Paste this key only into the Ro-Link installer. It sets up the game scripts for you.</p>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <div className="relative min-w-0 flex-1 basis-56">
+                                            <Input aria-label="Security key" className="pr-11 font-mono" readOnly autoComplete="off" type={visible ? "text" : "password"} value={config.api_key || ""} />
+                                            <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 size-9" aria-label={visible ? "Hide security key" : "Show security key"} onClick={() => setVisible(!visible)}>
+                                                {visible ? <EyeOff size={16} /> : <Eye size={16} />}
                                             </Button>
                                         </div>
-                                    </Card>
-
-                                    <div className="space-y-4">
-                                        <h3 className="text-xs font-medium flex items-center gap-3 text-foreground">
-                                            <div className="w-1 h-1 bg-primary rounded-full"></div>
-                                            Complete in Studio
-                                        </h3>
-                                        <ol className="space-y-4">
-                                            {setupSteps.map((text, index) => (
-                                                <li key={text} className="flex gap-4 text-sm text-foreground p-3 rounded-md border border-border">
-                                                    <span className="text-foreground">{`0${index + 1}`}</span>
-                                                    {text}
-                                                </li>
-                                            ))}
-                                        </ol>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                                <Card className="h-full overflow-hidden">
-                                    <div className="flex flex-wrap items-center justify-between px-6 py-4 bg-card border-b border-border gap-4">
-                                        <div>
-                                            <span className="text-xs font-medium text-muted-foreground">Installer plugin</span>
-                                            <p className="text-sm font-semibold text-foreground mt-1">RoLink installer</p>
-                                        </div>
-                                        <Button asChild>
-                                            <a href={INSTALLER_PLUGIN_URL} target="_blank" rel="noreferrer">
-                                                Open Plugin <ExternalLinkIcon />
-                                            </a>
+                                        <Button type="button" variant="outline" onClick={copyKey} aria-live="polite">
+                                            {copied ? <><Check size={15} /> Key copied</> : <><Copy size={15} /> Copy security key</>}
                                         </Button>
                                     </div>
-                                    <div className="p-6">
-                                        <div className="space-y-5">
-                                            <Card className="bg-muted p-4">
-                                                <p className="text-xs font-medium text-foreground mb-2">No manual scripts required</p>
-                                                <p className="text-sm leading-6 text-foreground">
-                                                    The installer plugin places and configures the Ro-Link bridge for you in Studio. Install it, paste your Security Key, and let it finish the setup.
-                                                </p>
-                                            </Card>
-                                            <div className="grid gap-4">
-                                                {installerHighlights.map((item) => (
-                                                    <Card key={item.title} className="p-4">
-                                                        <p className="text-sm font-medium text-foreground mb-2">{item.title}</p>
-                                                        <p className="text-sm leading-6 text-muted-foreground">{item.body}</p>
-                                                    </Card>
-                                                ))}
-                                            </div>
-                                            <Card className="bg-muted p-4">
-                                                <p className="text-xs font-medium text-foreground mb-2">Keep this key private</p>
-                                                <p className="text-xs leading-6 text-foreground">
-                                                    Only paste the Security Key into the RoLink installer plugin or your secure backend tooling. Do not expose it in public repos, client scripts, or shared screenshots.
-                                                </p>
-                                            </Card>
-                                        </div>
-                                    </div>
-                                </Card>
-                            </div>
-                        </div>
-
-                        <div className="mt-10 pt-6 border-t border-border">
-                            <Button type="button" variant="outline" size="default"
-                                onClick={() => {
-                                    setStep(1);
-                                    setPlaceId("");
-                                }}
-                                className="flex items-center transition-colors"
-                            >
-                                <RefreshIcon />
-                                Reset bridge handshake
-                            </Button>
-                        </div>
-                    </Card>
-                )}
-            </div>
+                                    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                                </div>
+                            </li>
+                            <li className="flex gap-4 pt-6">
+                                <StepNumber value={3} />
+                                <div className="min-w-0 space-y-2">
+                                    <h3 className="font-semibold">Publish and check the connection</h3>
+                                    <p className={hint}>Enable HTTP requests in Studio’s security settings. Enable API services if your game requires them. Publish the place, join a new server, then check Live servers on your dashboard.</p>
+                                    <Button asChild variant="link" className="px-0"><Link href={`/dashboard/${id}`}>View dashboard <ArrowRight size={15} /></Link></Button>
+                                </div>
+                            </li>
+                        </ol>
+                    </CardContent>
+                </Card>
+            )}
         </div>
     );
+}
+
+function StepNumber({ value }: { value: number }) {
+    return <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-sm font-medium">{value}</span>;
 }
