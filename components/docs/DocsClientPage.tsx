@@ -10,7 +10,7 @@ import Image from 'next/image';
 import { Input } from "@/components/ui/input";
 import Link from 'next/link';
 import { isValidElement, useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from 'react';
-import { Activity, AlertTriangle, BookOpen, Check, ChevronRight, Copy, ExternalLink, Globe2, KeyRound, Menu, Rocket, Search, Server, Settings, Shield, Terminal, Users, X } from 'lucide-react';
+import { ArrowRight, Home, Activity, AlertTriangle, BookOpen, Check, ChevronRight, Copy, ExternalLink, Globe2, KeyRound, Menu, Rocket, Search, Server, Settings, Shield, Terminal, Users, X } from 'lucide-react';
 
 type IconComponent = (props: SVGProps<SVGSVGElement>) => ReactNode;
 type DocCategory = 'Platform' | 'Operations' | 'Configuration' | 'Developer';
@@ -119,7 +119,7 @@ function SectionCard({
     return (
         <section id={id} className="scroll-mt-24 border-t border-border pt-10 first:border-t-0 first:pt-0">
             <p className="text-[11px] font-bold text-foreground">{eyebrow}</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-[2.35rem]">{title}</h2>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{title}</h2>
             <p className="mt-4 max-w-3xl text-base leading-8 text-muted-foreground">{description}</p>
             <div className="mt-7 space-y-5">{children}</div>
         </section>
@@ -179,8 +179,8 @@ function Checklist({ items }: { items: string[] }) {
 }
 
 function DataTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
-    return <Card className="overflow-hidden">
-        <Table><TableHeader><TableRow>{headers.map(header => <TableHead key={header}>{header}</TableHead>)}</TableRow></TableHeader>
+    return <Card className="overflow-x-auto">
+        <Table className="min-w-[28rem]"><TableHeader><TableRow>{headers.map(header => <TableHead key={header}>{header}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{rows.map(row => <TableRow key={row.join('-')}>{row.map((cell,index) => <TableCell key={`${row[0]}-${headers[index]}`} className={index === 0 ? 'font-mono' : 'text-muted-foreground'}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table>
     </Card>;
 }
@@ -231,7 +231,7 @@ function ResourceCard({
 }
 
 function PageStat({ label, value }: StatItem) {
-    return <Stat className="min-w-36 p-3"><StatLabel className="text-xs">{label}</StatLabel><StatValue className="text-sm">{value}</StatValue></Stat>;
+    return <Stat className="min-w-0 grid-cols-1 p-3"><StatLabel className="text-xs">{label}</StatLabel><StatValue className="text-sm">{value}</StatValue></Stat>;
 }
 
 function NavButton({
@@ -386,7 +386,7 @@ const moduleDeveloperFunctions = [
     ['Log(...)', 'function', 'Prints a namespaced marketplace module log line.'],
 ] as const;
 
-const docsPages: DocPage[] = [
+const guides: DocPage[] = [
     {
         id: 'getting-started',
         category: 'Platform',
@@ -564,7 +564,7 @@ const docsPages: DocPage[] = [
                     title="Permissions and access"
                     description="Ro-Link should not be exposed to every staff member by default. Keep setup permissions narrow, and expand runtime permissions only to the people who actually need them."
                 >
-                    <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.1fr_0.9fr]">
                         <div className="space-y-4 text-sm leading-7 text-muted-foreground">
                             <p>Dashboard access should be limited to trusted Discord accounts that need to operate on the selected server. Separate configuration work from day-to-day moderation where possible.</p>
                             <p>If a staff member can publish updates, they should understand that the <InlineCode>Version</InlineCode> field is not cosmetic. The latest published update version is also what the landing page uses for its public release badge.</p>
@@ -588,7 +588,7 @@ const docsPages: DocPage[] = [
                     title="Publishing update posts"
                     description="Update posts are both public communication and release metadata. Keeping them structured makes the docs, posts page, and landing page feel consistent."
                 >
-                    <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1fr_1fr]">
                         <Card className="space-y-4 rounded-xl border border-border bg-background p-5 text-sm leading-7 text-muted-foreground">
                             <h3 className="text-lg font-semibold text-foreground">Recommended publishing flow</h3>
                             <ol className="space-y-3">
@@ -650,7 +650,7 @@ const docsPages: DocPage[] = [
                     title="Collect the experience identifiers first"
                     description="Ro-Link needs both the starting place and the universe-level experience record. These are not interchangeable, and using the wrong one usually shows up later as a failed lookup or delivery issue."
                 >
-                    <div className="grid gap-6 xl:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
                         <Card className="space-y-4 rounded-xl border border-border bg-background p-5">
                             <h3 className="text-lg font-semibold text-foreground">Place ID</h3>
                             <p className="text-sm leading-7 text-muted-foreground">This is the ID of the starting place or specific place you are targeting from the Roblox game URL.</p>
@@ -673,7 +673,7 @@ const docsPages: DocPage[] = [
                     title="Create the Open Cloud key with the correct owner scope"
                     description="Most setup failures happen here. The key has to belong to the real experience owner, not just someone with edit permission."
                 >
-                    <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.1fr_0.9fr]">
                         <div className="space-y-4 text-sm leading-7 text-muted-foreground">
                             <p>Open the Roblox Creator Dashboard credentials screen and switch to the same owner context that owns the target experience. For a personal game, that means your personal owner scope. For a group game, switch to the group owner scope before creating the key.</p>
                             <p>A contributor-generated key with editing access can still fail with permission errors if it is not created under the true owner context. That distinction matters.</p>
@@ -812,7 +812,7 @@ const docsPages: DocPage[] = [
                     title="Run a live verification pass"
                     description="A successful install is one that can be observed end-to-end: dashboard or API action accepted, live server receives it, and the result appears in logs."
                 >
-                    <div className="grid gap-6 xl:grid-cols-[1.05fr_0.95fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.05fr_0.95fr]">
                         <Card className="rounded-xl border border-border bg-background p-5">
                             <h3 className="text-lg font-semibold text-foreground">Suggested first test</h3>
                             <ol className="mt-4 space-y-3 text-sm leading-7 text-muted-foreground">
@@ -860,7 +860,7 @@ const docsPages: DocPage[] = [
                     title="Authenticate every request with your server key"
                     description="External API requests should be treated as privileged actions. Store the key securely, rotate it when needed, and never embed it in public client-side code."
                 >
-                    <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[1.1fr_0.9fr]">
                         <div className="space-y-4">
                             <CodeBlock label="Required header">{'x-api-key: rl_xxxxxxxxxxxxx'}</CodeBlock>
                             <CodeBlock label="Example curl">{'curl -H "x-api-key: rl_xxxxxxxxxxxxx" "https://rolink.cloud/api/v1/user?username=Roblox"'}</CodeBlock>
@@ -1204,7 +1204,7 @@ print(result.user.robloxUsername, result.roles.serverStaff, result.presence.inGa
                         ]}
                     />
 
-                    <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[0.9fr_1.1fr]">
                         <div className="space-y-5">
                             <StepList
                                 steps={[
@@ -1300,7 +1300,7 @@ return {
                         ]}
                     />
 
-                    <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-[0.95fr_1.05fr]">
                         <div className="space-y-5">
                             <Checklist
                                 items={[
@@ -1386,7 +1386,7 @@ return {
                         ]}
                     />
 
-                    <div className="grid gap-6 xl:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
                         <CodeBlock label="Live action with server and player pickers">
                             {`CONFIG = {
     Teleport_Admin = {
@@ -1510,7 +1510,7 @@ return {
                     title="Read and edit reports for the current server"
                     description="Report helpers call the Ro-Link game-admin API with the configured server key, so modules can only access reports that belong to the Discord server attached to the running Roblox server."
                 >
-                    <div className="grid gap-6 xl:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
                         <CodeBlock label="Read reports">
                             {`local ok, reports = context.GetReports({
     status = "PENDING",
@@ -1565,7 +1565,7 @@ return {
                     title="Send validated bot messages"
                     description="SendBotMessage routes through Ro-Link so the server API key is checked and channel IDs are validated against the Discord server attached to that Roblox server."
                 >
-                    <div className="grid gap-6 xl:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
                         <CodeBlock label="SendBotMessage signature">
                             {`local ok, result = context.SendBotMessage(
     "channel", -- "channel", "serverowner", "user", "dm", or "member"
@@ -1651,7 +1651,7 @@ end`}
                     title="Create player UI from a module"
                     description="CreateUI can target a Player instance, username, UserId, all/server/everyone, or a list of targets. Use the UI interaction bridge when created controls need to send button or textbox events back to module code."
                 >
-                    <div className="grid gap-6 xl:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 *:min-w-0 xl:grid-cols-2">
                         <CodeBlock label="CreateUI with interaction">
                             {`context.CreateUI(player, function(ui)
         local frame = ui.Create("Frame", {
@@ -1896,6 +1896,75 @@ print("[widget:store-sales] " .. HttpService:JSONEncode({product = "Helmet", amo
     },
 ];
 
+const welcome: DocPage = {
+    id: 'welcome',
+    category: 'Platform',
+    title: 'Welcome to Ro-Link',
+    eyebrow: 'Documentation',
+    summary: 'Connect your Roblox experience to Discord, give staff the right permissions, and run your first moderation command.',
+    icon: Home,
+    stats: [],
+    toc: [
+        { id: 'intro', title: 'Welcome' },
+        { id: 'paths', title: 'Choose your path' },
+        { id: 'guides', title: 'All guides' },
+    ],
+    content: null,
+};
+
+const docsPages = [welcome, ...guides];
+
+function Welcome() {
+    return (
+        <>
+            <section id="intro" className="border-b border-border py-10 md:py-16">
+                <p className="mb-4 text-sm font-medium text-muted-foreground">{welcome.title}</p>
+                <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl xl:text-6xl">
+                    Link Discord<br />to Roblox.
+                </h1>
+                <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-muted-foreground">{welcome.summary}</p>
+                <div className="mt-7 flex flex-wrap gap-3">
+                    <Button asChild><a href="#getting-started">Get started <ArrowRight className="size-4" /></a></Button>
+                    <Button asChild variant="outline"><a href="#public-api"><BookOpen className="size-4" />API reference</a></Button>
+                </div>
+            </section>
+            <section id="paths" className="scroll-mt-6 pt-10">
+                <h2 className="mb-5 text-2xl font-semibold tracking-tight">Choose your path</h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Card className="flex flex-col">
+                        <CardHeader className="grow gap-3">
+                            <CardTitle className="leading-snug">Manage a server</CardTitle>
+                            <CardDescription className="leading-6">Connect a Roblox experience, assign Discord roles, and check live servers in the dashboard.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild variant="link" className="h-auto p-0"><a href="#dashboard-operations">Dashboard guide <ArrowRight className="size-4" /></a></Button>
+                        </CardContent>
+                    </Card>
+                    <Card className="flex flex-col">
+                        <CardHeader className="grow gap-3">
+                            <CardTitle className="leading-snug">Build an integration</CardTitle>
+                            <CardDescription className="leading-6">Use the public API to send commands from your tools or build a custom dashboard module.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Button asChild variant="link" className="h-auto p-0"><a href="#module-developer-api">Module developer API <ArrowRight className="size-4" /></a></Button>
+                        </CardContent>
+                    </Card>
+                </div>
+            </section>
+            <section id="guides" className="scroll-mt-6 pt-10">
+                <h2 className="mb-5 text-2xl font-semibold tracking-tight">All guides</h2>
+                <div className="divide-y divide-border border-y border-border">
+                    {guides.map(({ id, title, icon: Icon }) => (
+                        <Button key={id} asChild variant="ghost" className="h-auto w-full justify-start gap-3 py-4">
+                            <a href={`#${id}`}><Icon className="size-4 text-muted-foreground" />{title}<ChevronRight className="ml-auto size-4" /></a>
+                        </Button>
+                    ))}
+                </div>
+            </section>
+        </>
+    );
+}
+
 const categoryOrder: DocCategory[] = ['Platform', 'Operations', 'Configuration', 'Developer'];
 
 export default function DocsClientPage() {
@@ -1932,12 +2001,12 @@ export default function DocsClientPage() {
     useEffect(() => {
         function syncFromHash() {
             const rawHash = window.location.hash.replace(/^#/, '').trim();
-            if (!rawHash) return;
 
-            const [pageId, sectionId] = rawHash.split('/');
+            const [pageId, sectionId] = (rawHash || welcome.id).split('/');
             const matchingPage = docsPages.find((page) => page.id === pageId);
             if (!matchingPage) return;
 
+            if (!sectionId) mainContentRef.current?.scrollTo(0, 0);
             setActivePageId(matchingPage.id);
             setActiveSectionId(sectionId || matchingPage.toc[0]?.id || null);
             setPendingSectionId(sectionId || null);
@@ -1983,48 +2052,37 @@ export default function DocsClientPage() {
         return () => window.clearTimeout(timeout);
     }, [activePageId, pendingSectionId]);
 
-    function scrollMainContentToTop() {
-        mainContentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function openPage(pageId: string) {
-        const targetPage = docsPages.find((page) => page.id === pageId);
-        if (!targetPage) return;
-
-        setActivePageId(pageId);
-        setActiveSectionId(targetPage.toc[0]?.id || null);
+    function openPage(pageId: string, sectionId?: string | null) {
         setMobileMenuOpen(false);
-        setPendingSectionId(null);
-        window.history.replaceState(null, '', `#${pageId}`);
-        scrollMainContentToTop();
-    }
-
-    function openSection(sectionId: string) {
-        setActiveSectionId(sectionId);
-        setPendingSectionId(sectionId);
-        window.history.replaceState(null, '', `#${activePageId}/${sectionId}`);
+        const hash = sectionId ? `#${pageId}/${sectionId}` : `#${pageId}`;
+        if (location.hash !== hash) {
+            location.hash = hash;
+        } else if (sectionId) {
+            setPendingSectionId(sectionId);
+        } else {
+            mainContentRef.current?.scrollTo(0, 0);
+        }
     }
 
     function openSearchResult(result: DocSearchResult) {
-        const targetPage = docsPages.find((page) => page.id === result.pageId);
-        if (!targetPage) return;
-
-        const targetSectionId = result.sectionId || targetPage.toc[0]?.id || null;
-
-        setActivePageId(targetPage.id);
-        setActiveSectionId(targetSectionId);
-        setMobileMenuOpen(false);
         setSearchOpen(false);
         setSearchQuery('');
+        openPage(result.pageId, result.sectionId);
+    }
 
-        if (result.sectionId) {
-            setPendingSectionId(result.sectionId);
-            window.history.replaceState(null, '', `#${targetPage.id}/${result.sectionId}`);
-        } else {
-            setPendingSectionId(null);
-            window.history.replaceState(null, '', `#${targetPage.id}`);
-            scrollMainContentToTop();
+    function trackSection() {
+        const main = mainContentRef.current;
+        if (!main) return;
+        const top = main.getBoundingClientRect().top + 100;
+        let current = activePage.toc[0];
+        for (const item of activePage.toc) {
+            const node = document.getElementById(item.id);
+            if (node && node.getBoundingClientRect().top <= top) current = item;
         }
+        if (main.scrollTop > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 1) {
+            current = activePage.toc[activePage.toc.length - 1];
+        }
+        setActiveSectionId(current.id);
     }
 
     function copyCurrentPageLink() {
@@ -2035,43 +2093,67 @@ export default function DocsClientPage() {
         window.setTimeout(() => setCopiedPageLink(false), 1500);
     }
 
-    return (
-        <div className="min-h-screen bg-background text-foreground selection:bg-muted">
-            <header className="sticky top-0 z-40 border-b border-border bg-background backdrop-blur-xl">
-                <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                    <Link href="/" className="flex items-center gap-3">
-                        <Image src="/Media/Ro-LinkIcon.png" alt="" width={28} height={28} className="size-7 object-contain" />
-                        <span className="text-lg font-semibold text-foreground">Ro-Link</span>
-                    </Link>
+    const navigation = (
+        <nav className="space-y-6" aria-label="Documentation pages">
+            <NavButton active={activePage === welcome} icon={Home} onClick={() => openPage(welcome.id)}>
+                {welcome.title}
+            </NavButton>
+            {categoryOrder.map(category => (
+                <div key={category} className="space-y-1">
+                    <p className="mb-2 px-3 text-xs font-medium text-muted-foreground">{category}</p>
+                    {guides.filter(guide => guide.category === category).map(guide => (
+                        <NavButton key={guide.id} active={activePage === guide} icon={guide.icon} onClick={() => openPage(guide.id)}>
+                            {guide.title}
+                        </NavButton>
+                    ))}
+                </div>
+            ))}
+        </nav>
+    );
 
-                    <div className="hidden items-center gap-4 lg:flex">
-                        <Link href="/report" className="rounded-full border border-border bg-muted px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
-                            Report
+    return (
+        <div className="flex h-dvh flex-col bg-background text-foreground">
+            <header className="border-b border-border">
+                <div className="mx-auto flex h-14 max-w-[1536px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
+                    <div className="mr-auto flex items-center gap-3 text-sm md:mr-0 lg:w-56">
+                        <Link href="/" className="flex items-center gap-2 font-semibold">
+                            <Image src="/Media/Ro-LinkIcon.png" alt="" width={28} height={28} className="size-7 object-contain" />
+                            Ro-Link
                         </Link>
-                        <Button variant="ghost"
-                            type="button"
-                            onClick={() => setSearchOpen(true)}
-                            className="flex min-w-[230px] items-center gap-3 border px-4 py-2 text-left text-sm"
-                        >
-                            <Icons.Search className="h-4 w-4" />
-                            <span className="flex-1">Search...</span>
-                            <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground">Ctrl K</span>
+                        <span className="border-l border-border pl-3 text-muted-foreground">Docs</span>
+                    </div>
+                    <Button variant="outline" type="button" aria-label="Search documentation" onClick={() => setSearchOpen(true)}
+                        className="size-8 px-0 text-muted-foreground md:h-9 md:max-w-md md:flex-1 md:justify-start md:px-3">
+                        <Search className="size-4" />
+                        <span className="hidden md:inline">Search documentation</span>
+                        <kbd className="ml-auto hidden text-xs md:inline">Ctrl K</kbd>
+                    </Button>
+                    <div className="flex items-center gap-1 md:ml-auto">
+                        <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex"><Link href="/report">Report</Link></Button>
+                        <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex"><Link href="/dashboard">Dashboard <ExternalLink className="size-3.5" /></Link></Button>
+                        <ThemeToggle />
+                        <Button type="button" variant="outline" size="icon" className="size-8 lg:hidden"
+                            aria-label="Open documentation navigation" onClick={() => setMobileMenuOpen(true)}>
+                            <Menu className="size-4" />
                         </Button>
                     </div>
-
-                    <div className="ml-auto flex items-center gap-2"><ThemeToggle /><Button type="button" variant="ghost" size="icon" className="lg:hidden" aria-label="Search documentation" onClick={() => setSearchOpen(true)}><Icons.Search className="size-4" /></Button></div>
-                    <Button variant="ghost"
-                        type="button"
-                        onClick={() => setMobileMenuOpen((current) => !current)}
-                        className="border p-2 lg:hidden"
-                        aria-label={mobileMenuOpen ? 'Close documentation navigation' : 'Open documentation navigation'}
-                        aria-expanded={mobileMenuOpen}
-                        aria-controls="docs-sidebar-navigation"
-                    >
-                        {mobileMenuOpen ? <Icons.X className="h-5 w-5" /> : <Icons.Menu className="h-5 w-5" />}
-                    </Button>
                 </div>
             </header>
+
+            <Dialog open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto p-4">
+                    <div className="mb-4 flex items-center justify-between">
+                        <DialogTitle>Documentation</DialogTitle>
+                        <Button type="button" variant="ghost" size="icon" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)}><X className="size-4" /></Button>
+                    </div>
+                    <DialogDescription className="sr-only">Choose a guide to read.</DialogDescription>
+                    {navigation}
+                    <div className="mt-4 flex border-t border-border pt-3">
+                        <Button asChild variant="ghost" size="sm"><Link href="/report">Report</Link></Button>
+                        <Button asChild variant="ghost" size="sm"><Link href="/dashboard">Dashboard</Link></Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {searchOpen && (
                 <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
@@ -2136,122 +2218,64 @@ export default function DocsClientPage() {
                 </Dialog>
             )}
 
-            <div className="relative flex h-[calc(100vh-4rem)]">
-                <aside
-                    id="docs-sidebar-navigation"
-                    aria-label="Documentation navigation"
-                    className={cn(
-                        'custom-scrollbar absolute inset-y-0 left-0 z-30 flex w-[280px] shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-border bg-background px-5 py-8 backdrop-blur-xl transition-transform duration-300 lg:static lg:z-auto',
-                        mobileMenuOpen ? 'translate-x-0' : '-translate-x-full',
-                        'lg:translate-x-0',
-                    )}
-                >
-                    <nav className="space-y-8" aria-label="Documentation pages">
-                        {categoryOrder.map((category) => {
-                            const pages = docsPages.filter((page) => page.category === category);
-                            if (pages.length === 0) return null;
-
-                            return (
-                                <div key={category}>
-                                    <p className="mb-3 px-3 text-[11px] font-bold text-muted-foreground">{category}</p>
-                                    <div className="space-y-1">
-                                        {pages.map((page) => (
-                                            <NavButton key={page.id} active={activePageId === page.id} icon={page.icon} onClick={() => openPage(page.id)}>
-                                                {page.title}
-                                            </NavButton>
-                                        ))}
+            <div className="mx-auto flex min-h-0 w-full max-w-[1536px] flex-1">
+                <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-border px-4 py-7 lg:block">
+                    {navigation}
+                </aside>
+                <main ref={mainContentRef} onScroll={trackSection} className="min-w-0 flex-1 overflow-y-auto overscroll-contain">
+                    <div className="mx-auto max-w-5xl px-5 pt-6 pb-16 [overflow-wrap:anywhere] sm:px-10 xl:px-14">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Button type="button" variant="link" size="sm" className="px-0" onClick={() => openPage(welcome.id)}>Ro-Link</Button>
+                            <ChevronRight className="size-3" />
+                            {activePage === welcome ? 'Documentation' : activePage.category}
+                            <Button variant="ghost" size="sm" type="button" onClick={copyCurrentPageLink} className="ml-auto">
+                                {copiedPageLink ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                                {copiedPageLink ? 'Copied' : 'Copy link'}
+                            </Button>
+                        </div>
+                        {activePage === welcome ? <Welcome /> : (
+                            <>
+                                <div className="border-b border-border py-9">
+                                    <div className="flex items-center gap-3">
+                                        <ActivePageIcon className="size-8 shrink-0 text-blue-600 dark:text-blue-400" />
+                                        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{activePage.title}</h1>
+                                    </div>
+                                    <p className="mt-5 text-base leading-7 text-muted-foreground">{activePage.summary}</p>
+                                    <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                                        {activePage.stats.map(stat => <PageStat key={stat.label} {...stat} />)}
                                     </div>
                                 </div>
-                            );
-                        })}
-                    </nav>
-
-                </aside>
-
-                {mobileMenuOpen && <Button variant="ghost" type="button" aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-20 h-full w-full rounded-none bg-black/40 p-0 lg:hidden" />}
-
-                <aside className="order-3 hidden h-full w-[270px] shrink-0 overflow-hidden border-l border-border bg-background px-7 py-10 2xl:block">
-                    <nav className="space-y-1">
-                        {activePage.toc.map((item) => (
-                            <Button variant="ghost"
-                                key={item.id}
-                                type="button"
-                                onClick={() => openSection(item.id)}
-                                className={cn(
-                                    'block w-full  px-4 py-3 text-left text-sm leading-6 transition-colors',
-                                    activeSectionId === item.id ? ' ' : ' ',
-                                )}
-                            >
+                                <article className="pt-10">{activePage.content}</article>
+                                <footer className="mt-12 border-t border-border pt-6">
+                                    <div className="flex flex-wrap justify-between gap-3">
+                                        {pagerPages.map(page => (
+                                            <Button key={page.id} type="button" variant="outline" onClick={() => openPage(page.id)}>
+                                                {page === previousPage && <ChevronRight className="size-4 rotate-180" />}
+                                                {page.title}
+                                                {page === nextPage && <ChevronRight className="size-4" />}
+                                            </Button>
+                                        ))}
+                                    </div>
+                                    <p className="mt-6 text-xs text-muted-foreground">Last updated August 25, 2026</p>
+                                </footer>
+                            </>
+                        )}
+                    </div>
+                </main>
+                <aside className="hidden w-56 shrink-0 overflow-y-auto border-l border-border px-5 py-8 min-[1140px]:block">
+                    <p className="mb-4 text-sm font-medium">On this page</p>
+                    <nav aria-label="On this page">
+                        {activePage.toc.map(item => (
+                            <Button key={item.id} variant="ghost" size="sm" type="button"
+                                aria-current={activeSectionId === item.id ? 'location' : undefined}
+                                onClick={() => openPage(activePage.id, item.id)}
+                                className={cn('h-auto w-full justify-start rounded-none border-l py-2 text-left leading-5 whitespace-normal',
+                                    activeSectionId === item.id ? 'border-foreground text-foreground' : 'border-border text-muted-foreground')}>
                                 {item.title}
                             </Button>
                         ))}
                     </nav>
                 </aside>
-
-                <main ref={mainContentRef} className="custom-scrollbar order-2 h-full min-w-0 flex-1 overflow-y-auto overscroll-contain">
-                    <div className="mx-auto max-w-[1080px] px-6 py-10 sm:px-10">
-                        <div className="flex flex-col gap-6 border-b border-border pb-10 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="max-w-3xl">
-                                <p className="text-[11px] font-bold text-foreground">{activePage.category}</p>
-                                <div className="mt-4 flex items-center gap-4">
-                                    <ActivePageIcon className="h-10 w-10 text-muted-foreground" />
-                                    <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">{activePage.title}</h1>
-                                </div>
-                                <p className="mt-6 text-lg leading-9 text-foreground">{activePage.summary}</p>
-                                <div className="mt-6 flex flex-wrap gap-2">
-                                    {activePage.stats.map((stat) => (
-                                        <PageStat key={stat.label} {...stat} />
-                                    ))}
-                                </div>
-                            </div>
-
-                            <Button variant="ghost"
-                                type="button"
-                                onClick={copyCurrentPageLink}
-                                className="inline-flex items-center gap-2 border px-4 py-2 text-sm font-medium transition-colors"
-                            >
-                                {copiedPageLink ? <Icons.Check className="h-4 w-4 text-emerald-400" /> : <Icons.Copy className="h-4 w-4" />}
-                                {copiedPageLink ? 'Copied' : 'Copy'}
-                            </Button>
-                        </div>
-
-                        <article className="space-y-12 pt-10">{activePage.content}</article>
-
-                        <div className="mt-14 border-t border-border pt-10">
-                            <div className={cn('grid gap-4', pagerPages.length > 1 ? 'md:grid-cols-2' : 'md:grid-cols-1')}>
-                                {previousPage && (
-                                    <Button variant="ghost"
-                                        type="button"
-                                        onClick={() => openPage(previousPage.id)}
-                                        className="group flex items-center justify-between border px-6 py-5 text-left transition-colors h-auto whitespace-normal"
-                                    >
-                                        <div>
-                                            <p className="text-sm text-muted-foreground">Previous</p>
-                                            <p className="mt-1 text-2xl font-semibold text-foreground">{previousPage.title}</p>
-                                        </div>
-                                        <Icons.ChevronRight className="h-5 w-5 rotate-180 text-muted-foreground transition-transform group-hover:-translate-x-0.5 group-hover:text-foreground" />
-                                    </Button>
-                                )}
-
-                                {nextPage && (
-                                    <Button variant="ghost"
-                                        type="button"
-                                        onClick={() => openPage(nextPage.id)}
-                                        className="group flex items-center justify-between border px-6 py-5 text-left transition-colors h-auto whitespace-normal"
-                                    >
-                                        <div>
-                                            <p className="text-sm text-muted-foreground">Next</p>
-                                            <p className="mt-1 text-2xl font-semibold text-foreground">{nextPage.title}</p>
-                                        </div>
-                                        <Icons.ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                                    </Button>
-                                )}
-                            </div>
-
-                            <p className="mt-8 text-sm text-muted-foreground">Last updated August 25, 2026</p>
-                        </div>
-                    </div>
-                </main>
             </div>
         </div>
     );
